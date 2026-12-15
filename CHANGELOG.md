@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0
+
+- **Sortable tables.** Click a column heading to sort by it, and again to reverse; on a phone, use the **Sort by** menu above the table. The order stays while the page refreshes. Mesh Bridge's tables are the ones on the About tab.
+
 ## 1.3.1
 
 - New logo and icon, provided by the project owner.
