@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- **Discord posts are rich embeds.** Relayed messages show the sender on top, the message as the body and the channel in the footer, with a colour per channel (Public is always blurple). New nodes, hop-hash collisions and silent repeaters are colour-coded cards with one entry per node, and the webhook test is a "connected" card. Mentions still never ping, markdown is still escaped, and the embed never carries a URL, image or icon, so mesh text can't make Discord fetch or preview anything. Slack and generic webhooks are unchanged.
+- meshkit 0.3.0 vendored, up from 0.1.0 (adds optional Discord embeds; 0.2.0 added packet-header helpers that Mesh Bridge does not use yet).
+
 ## 1.1.0
 
 - **Public can be relayed.** Add `Public` on the Channel relay tab (type `Public`; `#public` is a different, hashtag channel) and its messages are posted as `[Public] sender: text`, with the same filters, opt-out marker, blocklist and rate limit as hashtag channels. Public uses MeshCore's fixed, published key. It is off unless you add it, and the page warns that nobody on Public chose to be bridged. Private channels and direct messages are still never read.

@@ -23,6 +23,7 @@ import collections
 import json
 import logging
 import math
+import re
 import time
 import urllib.error
 import urllib.request
@@ -30,7 +31,7 @@ from typing import Any, Callable, Deque, Dict, Iterable, List, Mapping, Optional
 from urllib.parse import urlsplit
 
 from . import __version__
-from .sanitize import clean_name
+from .sanitize import clean_name, clean_text
 
 log = logging.getLogger("meshkit.webhook")
 
@@ -54,6 +55,19 @@ SLACK_HOST = "hooks.slack.com"
 DISCORD_SUPPRESS_EMBEDS = 4
 _RESERVED_FIELDS = ("text", "event", "source")
 _FIELD_KEY_MAX = 32
+
+# Discord embed limits (https://discord.com/developers/docs/resources/message#embed-object-
+# embed-limits). Every value is checked after escaping; the whole embed is kept <= 6000.
+EMBED_TITLE_MAX = 256
+EMBED_DESCRIPTION_MAX = 4096
+EMBED_AUTHOR_MAX = 256
+EMBED_FOOTER_MAX = 1024  # Discord allows 2048; 1024 keeps title+description+author+footer < 6000
+EMBED_FIELD_NAME_MAX = 256
+EMBED_FIELD_VALUE_MAX = 1024
+EMBED_FIELDS_MAX = 25
+EMBED_TOTAL_MAX = 6000
+_EMBED_KEYS = ("title", "description", "color", "author", "footer", "fields")
+_EMBED_FIELD_KEYS = ("name", "value", "inline")
 
 _DISCORD_ESCAPES = {c: "\\" + c for c in "\\*_~`|>[]()#-"}
 _SLACK_ESCAPES = {"&": "&amp;", "<": "&lt;", ">": "&gt;"}
@@ -144,8 +158,111 @@ def _check_fields(fields: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
     return out
 
 
+def _check_embed(embed: Optional[Mapping[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Validate the shape of an ``embed`` (see build_payload); a copy, or None."""
+    if embed is None:
+        return None
+    if not isinstance(embed, Mapping):
+        raise TypeError("embed must be a mapping")
+    if set(embed) - set(_EMBED_KEYS):
+        raise ValueError("embed: unknown key (allowed: %s)" % ", ".join(_EMBED_KEYS))
+    out: Dict[str, Any] = {}
+    for key in ("title", "description", "author", "footer"):
+        value = embed.get(key)
+        if value is not None and type(value) is not str:
+            raise ValueError(f"embed {key!r} must be a str")
+        if value:
+            out[key] = value
+    color = embed.get("color")
+    if color is not None:
+        if type(color) is not int or not 0 <= color <= 0xFFFFFF:
+            raise ValueError("embed 'color' must be an int 0-0xFFFFFF")
+        out["color"] = color
+    fields = embed.get("fields")
+    if fields is not None:
+        if not isinstance(fields, (list, tuple)) or len(fields) > EMBED_FIELDS_MAX:
+            raise ValueError("embed 'fields' must be a list of at most %d" % EMBED_FIELDS_MAX)
+        checked = []
+        for f in fields:
+            if not isinstance(f, Mapping) or set(f) - set(_EMBED_FIELD_KEYS) \
+                    or type(f.get("name")) is not str or type(f.get("value")) is not str \
+                    or type(f.get("inline", False)) is not bool:
+                raise ValueError("embed field must be {name: str, value: str[, inline: bool]}")
+            checked.append({"name": f["name"], "value": f["value"],
+                            "inline": f.get("inline", False)})
+        out["fields"] = checked
+    if not out.get("title") and not out.get("description") and not out.get("fields"):
+        raise ValueError("embed needs a title, description or fields")
+    return out
+
+
+def _discord_md(text: str, limit: int) -> str:
+    """Hostile text for a Discord field that renders markdown: controls removed, line
+    breaks kept (each line cleaned on its own), markdown escaped, at most ``limit``."""
+    lines = [clean_text(line, limit) for line in text.split("\n")]
+    joined = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip("\n")
+    return _escape_capped(joined, _DISCORD_ESCAPES, limit)
+
+
+_INVISIBLE = " \u200b\ufeff"  # what Discord would show as nothing
+
+
+def discord_embed(embed: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
+    """A checked embed (see build_payload) as a Discord embed object.
+
+    Title, description and field names and values render markdown on Discord, so they are
+    escaped; author and footer are plain text there, so they are only cleaned (an escape
+    would show as a backslash). Never a url, image, thumbnail or icon: nothing that makes
+    Discord fetch an address. Strings are cut to Discord's limits (the footer to 1024), and
+    fields that would take the whole embed past 6000 characters are left out (silently: a
+    caller that counts items should keep within the limit). A part that is empty once
+    cleaned is left out; None when nothing visible is left (build_payload then sends plain
+    content instead, which Discord accepts).
+    """
+    e = _check_embed(embed)
+    assert e is not None
+    out: Dict[str, Any] = {}
+    if "title" in e:
+        title = _discord_md(e["title"].replace("\n", " "), EMBED_TITLE_MAX)
+        if title.strip(_INVISIBLE):
+            out["title"] = title
+    if "author" in e:
+        name = clean_name(e["author"], EMBED_AUTHOR_MAX)
+        if name:
+            out["author"] = {"name": name}
+    if "description" in e:
+        description = _discord_md(e["description"], EMBED_DESCRIPTION_MAX)
+        if description.strip(_INVISIBLE + "\n"):
+            out["description"] = description
+    if "color" in e:
+        out["color"] = e["color"]
+    if "footer" in e:
+        footer = clean_name(e["footer"], EMBED_FOOTER_MAX)
+        if footer:
+            out["footer"] = {"text": footer}
+    used = sum(len(out.get(k, "")) for k in ("title", "description")) \
+        + len(out.get("author", {}).get("name", "")) + len(out.get("footer", {}).get("text", ""))
+    # <= 256 + 4096 + 256 + 1024: only fields can take the embed past 6000.
+    fields = []
+    for f in e.get("fields", []):
+        name = _discord_md(f["name"].replace("\n", " "), EMBED_FIELD_NAME_MAX)
+        value = _discord_md(f["value"], EMBED_FIELD_VALUE_MAX)
+        name = name if name.strip(_INVISIBLE) else "\u200b"
+        value = value if value.strip(_INVISIBLE + "\n") else "\u200b"
+        if used + len(name) + len(value) > EMBED_TOTAL_MAX:
+            break
+        used += len(name) + len(value)
+        fields.append({"name": name, "value": value, "inline": f["inline"]})
+    if fields:
+        out["fields"] = fields
+    if not any(k in out for k in ("title", "description", "fields")):
+        return None
+    return out
+
+
 def build_payload(fmt: str, text: str, event: str, *, username: Optional[str] = None,
-                  fields: Optional[Mapping[str, Any]] = None) -> bytes:
+                  fields: Optional[Mapping[str, Any]] = None,
+                  embed: Optional[Mapping[str, Any]] = None) -> bytes:
     """The JSON body for one message. ``text`` is assumed hostile (run it through
     sanitize.relay_text first); ``username`` is the caller's fixed name, never mesh data.
 
@@ -156,19 +273,35 @@ def build_payload(fmt: str, text: str, event: str, *, username: Optional[str] = 
       plus ``fields`` (raw values such as channel and sender) merged in at top level.
       ``text``, ``event`` and ``source`` are reserved field names (ValueError).
     ``fields`` is only used by generic but is validated for every format.
+
+    ``embed`` (optional, used by discord only; validated for every format) is
+    ``{"title", "description", "author", "footer": str, "color": int 0-0xFFFFFF,
+    "fields": [{"name": str, "value": str, "inline": bool}]}``, every key optional but at
+    least one of title, description or fields. Any of it may be hostile. With an embed,
+    discord gets ``{"embeds": [<discord_embed>], "allowed_mentions": {"parse": []}}`` and no
+    ``content``: mesh text is never in content, so Discord makes no link previews from it,
+    and SUPPRESS_EMBEDS is not sent (it would hide the embed itself). An embed with nothing
+    visible left after cleaning falls back to the plain ``content`` payload. ``text`` is
+    still required: it is what slack and generic get, and that fallback.
     """
     if fmt not in FORMATS:
         raise ValueError("unknown webhook format")
     if not isinstance(text, str) or not isinstance(event, str):
         raise TypeError("text and event must be str")
     extra = _check_fields(fields)
+    checked_embed = _check_embed(embed)
     name = None
     if username is not None:
         name = clean_name(username, USERNAME_MAX)
         if not name:
             raise ValueError("bad username")
     body: Dict[str, Any]
-    if fmt == "discord":
+    rich = discord_embed(checked_embed) if fmt == "discord" and checked_embed else None
+    if rich is not None:
+        body = {"embeds": [rich], "allowed_mentions": {"parse": []}}
+        if name:
+            body["username"] = name
+    elif fmt == "discord":
         body = {"content": _escape_capped(text, _DISCORD_ESCAPES, TEXT_MAX),
                 "allowed_mentions": {"parse": []}, "flags": DISCORD_SUPPRESS_EMBEDS}
         if name:
@@ -348,7 +481,8 @@ class WebhookWorker:
 
     def enqueue(self, target: Mapping[str, Any], text: str, budget: str = "event", *,
                 event: Optional[str] = None,
-                fields: Optional[Mapping[str, Any]] = None) -> Optional[str]:
+                fields: Optional[Mapping[str, Any]] = None,
+                embed: Optional[Mapping[str, Any]] = None) -> Optional[str]:
         """Queue ``text`` for ``target`` (a configured target's mapping; its ``url`` picks
         it). None when queued, else why not: "webhook not configured", "webhook hourly
         cap" or "webhook queue full".
@@ -356,13 +490,15 @@ class WebhookWorker:
         ``budget`` is "event" or "relay"; each has its own hourly cap per target. When a
         message is refused for its cap, ``on_paused`` is asked (at most once per target
         per hour) for a notice to post in its place; that notice is outside every budget.
-        ``event`` (default: the budget name) and ``fields`` go into generic payloads.
+        ``event`` (default: the budget name) and ``fields`` go into generic payloads;
+        ``embed`` makes a Discord target's message a rich embed (see build_payload).
         """
         if budget not in BUDGETS:
             raise ValueError("unknown budget")
         if not isinstance(text, str) or (event is not None and not isinstance(event, str)):
             raise TypeError("text and event must be str")
         extra = _check_fields(fields) or None  # a copy: later changes by the caller don't leak in
+        rich = _check_embed(embed)  # a copy too (fields are copied one by one)
         url = str(target.get("url") or "") if isinstance(target, Mapping) else ""
         info = self._targets.get(url.strip())
         if info is None:
@@ -377,7 +513,8 @@ class WebhookWorker:
             self._paused(info, budget, now)
             return "webhook hourly cap"
         item = {"url": url, "format": info["format"], "text": text,
-                "event": event if event is not None else budget, "fields": extra}
+                "event": event if event is not None else budget, "fields": extra,
+                "embed": rich}
         try:
             self._queue.put_nowait(item)
         except asyncio.QueueFull:
@@ -431,7 +568,8 @@ class WebhookWorker:
         if row is None:
             return  # the target was removed while this waited
         data = build_payload(item["format"], item["text"], item["event"],
-                             username=self.username, fields=item["fields"])
+                             username=self.username, fields=item["fields"],
+                             embed=item.get("embed"))
         label = "%s (%s)" % (row["name"], row["host"])
         try:
             try:

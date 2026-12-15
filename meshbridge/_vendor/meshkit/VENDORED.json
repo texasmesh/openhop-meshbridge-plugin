@@ -1,12 +1,13 @@
 {
-  "version": "0.1.0",
-  "source_commit": "0ff54bdfc379c6d04b92129197d31db85bcb338a",
+  "version": "0.3.0",
+  "source_commit": "5f8cba7a8737e0278f5783be4d408e8a67426441",
   "files": {
-    "__init__.py": "aad0d3e05e0d7feed5f57d6f5d2ca2328a429abe76b6de9787c140b177ad97c7",
-    "channels.py": "f6d8ad1b67cc0d801cb8e74c701926e2be2584204ce9a42599c8897010fa6d8e",
+    "__init__.py": "1e2582b11c533ffc72742a1f9b11dbdc8229b978d97294f67d9cc8e3404449a6",
+    "channels.py": "d2bc4e8fa7b793a9ccda50a10a08b30cd21f6fd6f3eb021ee4eabd26931535d7",
+    "frames.py": "e20cd4132fc3c7c1e81cb15435608ba31a28a50e73c12261c420bd62a6c6aa13",
     "openhop.py": "ecc4ed98084be9526c058e24731b06d6ffda4e61e6472ee0a198ee2cdf9fc662",
     "sanitize.py": "4cc8adc16f9f7b8dbf8fca5df9ef604c09f5cd86b1ad014a4e67f2f405d0ef2f",
     "token.py": "e20243287dc889e5dc140a5025df2f1b042c0847dd17a20a938e27c43ec53326",
-    "webhook.py": "3d277751801c92af499a4e8aeb93b9f8d86d655935abaadb414057bba4c2174b"
+    "webhook.py": "976a62c5f583638b4163a2021c687eda2418276733cecbd2e1cc834cba4cba1c"
   }
 }

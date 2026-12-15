@@ -534,6 +534,18 @@ async def test_test_webhook_posts_on_the_event_budget(openhop, receiver):
     assert (await cmd(service, "test_webhook", {"name": "nope"}))["ok"] is False
 
 
+async def test_test_webhook_on_discord_is_an_embed(openhop, receiver):
+    from helpers import deliver
+    from meshbridge import look
+    service = make(openhop)
+    await add_hook(service, "ops", receiver.url(), "discord")
+    assert (await cmd(service, "test_webhook", {"name": "ops"}))["ok"]
+    await deliver(service)
+    (embed,) = receiver.posts[0]["json"]["embeds"]
+    assert embed["title"] == "\u2705 Mesh Bridge is connected"
+    assert embed["color"] == look.TEST_COLOR and embed["footer"] == {"text": "Mesh Bridge"}
+
+
 async def test_mqtt_password_set_and_clear(openhop):
     service = make(openhop)
     for bad in ("", "x" * 201, "line\nbreak", 5):

@@ -79,7 +79,7 @@ Mesh Lens R2-R12 apply to the token, which has its own file and the name
 - **B1** `relay_text`: newlines and tabs become a space, whitespace collapsed, R7 stripping, then truncation.
 - **B2** Discord:
   - escape markdown (``\ * _ ~ ` | > [ ] ( ) # -``);
-  - send `flags: 4` (SUPPRESS_EMBEDS) and `allowed_mentions: {parse: []}`;
+  - send `allowed_mentions: {parse: []}`. Since 1.2.0 (meshkit 0.3) the post is one embed and no `content`, so mesh text is never unfurled and `flags: 4` isn't needed (it would hide the embed). The embed holds only what the plain line says (B22), never a url, image, thumbnail or icon; author and footer are plain text on Discord and are cleaned, not escaped (`meshbridge/look.py`);
   - a fixed `username`, never taken from mesh data.
 - **B3** Slack: escape `&<>` and send `unfurl_links: false, unfurl_media: false`.
 - **B4** Generic: a zero-width joiner after every `@`, and the raw fields `channel`, `sender` and `text` sent as well.

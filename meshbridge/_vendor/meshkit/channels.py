@@ -95,3 +95,37 @@ def decrypt_group_text(secret: bytes, payload: bytes) -> Optional[GroupText]:
     if not sep:
         sender, text = "", message
     return GroupText(int.from_bytes(plain[:4], "little"), sender, text)
+
+
+_WORD = r"A-Za-z0-9_\-\x80-\U0010ffff"  # a tag may not touch these (or another #)
+_TAG_RE = re.compile(rf"(?<![{_WORD}#])(#[A-Za-z0-9_-]+)(?![{_WORD}])")
+_PROBE_TAG_RE = re.compile(r"#[a-z0-9_-]{1,31}")  # use fullmatch
+_MAX_PROBE_TAGS = 16
+
+
+def probe_group_text(secret: bytes, payload: bytes, *,
+                     harvest_tags: bool = False) -> tuple[bool, list[str]]:
+    """Does ``secret`` open this GRP_TXT ``payload``? Returns ``(ok, tags)``, never the text.
+
+    For channel discovery: it answers "is this a real message on that channel" without
+    handing the plaintext or sender to the caller. ``ok`` needs the channel hash byte and
+    MAC to match, valid UTF-8 (no U+FFFD), and the ``sender: text`` shape (non-empty sender).
+    ``tags`` is empty unless ``harvest_tags``; then it holds the ``#tags`` in the text part
+    only, lowercased, each ``#[a-z0-9_-]{1,31}``, de-duplicated in first-seen order, at most
+    16. Any error, including a bad secret, gives ``(False, [])``; nothing is logged.
+    """
+    try:
+        msg = decrypt_group_text(secret, payload)
+        if msg is None or not msg.sender or "�" in msg.sender or "�" in msg.text:
+            return False, []
+        tags: list[str] = []
+        if harvest_tags:
+            for found in _TAG_RE.findall(msg.text):
+                tag = found.lower()
+                if _PROBE_TAG_RE.fullmatch(tag) and tag not in tags:
+                    tags.append(tag)
+                    if len(tags) == _MAX_PROBE_TAGS:
+                        break
+        return True, tags
+    except Exception:  # noqa: BLE001 - a probe must never raise on hostile input
+        return False, []

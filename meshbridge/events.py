@@ -17,7 +17,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from . import analytics
+from . import analytics, look
 from ._vendor.meshkit.sanitize import defang_urls
 from .constants import BATCH_EVERY_S, BATCH_MAX, PENDING_NEW_MAX, WATCH_HEARD_S
 
@@ -41,7 +41,8 @@ class Events:
         self.nodes: dict[str, dict] = {}           # the last fetch, by pubkey
         self.fetched_at: float | None = None
         self.silent: list[dict[str, Any]] = []
-        self._pending: dict[str, list[str]] = {k: [] for k in _KINDS}
+        # Items {"line" (plain text), "name", "value" (an embed field)}; not saved.
+        self._pending: dict[str, list[dict[str, str]]] = {k: [] for k in _KINDS}
         self._overflow: dict[str, int] = {k: 0 for k in _KINDS}
         self._batch_at: dict[str, float | None] = {k: None for k in _KINDS}
         self.changed = False                       # state() differs from what was saved
@@ -70,9 +71,10 @@ class Events:
     # ---------------------------------------------------------------- one advert fetch
 
     def update(self, rows: list[Any], now: float, *, enabled: dict[str, bool],
-               watchlist: list[str], silence_hours: int, defang: bool) -> list[str]:
+               watchlist: list[str], silence_hours: int, defang: bool) -> list[dict[str, str]]:
         """Take one fetch of adverts (all contact types). Queues new-node and collision
-        lines for the next batch and returns the silence alerts to send now."""
+        items for the next batch and returns the silence alerts to send now, each
+        ``{"line", "name", "value"}`` (see _item)."""
         before = self.state()
         self.nodes = analytics.merge_nodes(rows)
         self.fetched_at = now
@@ -92,8 +94,9 @@ class Events:
             fresh = sorted((n for n in self.nodes.values() if n["first_seen"] > self.new_since),
                            key=lambda n: (n["first_seen"], n["pubkey"]))
             for node in fresh:
-                self._queue("new_node", "%s (%s, %s)" % (
-                    _name(node, defang), node["type"], _short(node["pubkey"])))
+                name, short = _name(node, defang), _short(node["pubkey"])
+                self._queue("new_node", _item("%s (%s, %s)" % (name, node["type"], short),
+                                              name, "%s \u00B7 %s" % (node["type"], short)))
         self.new_since = newest if self.new_since is None else max(self.new_since, newest)
 
     def _collisions(self, now: float, enabled: bool, defang: bool) -> None:
@@ -108,12 +111,13 @@ class Events:
                 members = ", ".join("%s (%s)" % (_name(m, defang), _short(m["pubkey"]))
                                     for m in current[key]["nodes"][:5])
                 more = len(current[key]["nodes"]) - 5
-                self._queue("collision", "%s-byte prefix %s: %s%s" % (
-                    size, prefix, members, " +%d more" % more if more > 0 else ""))
+                head = "%s-byte prefix %s" % (size, prefix)
+                rest = members + (" +%d more" % more if more > 0 else "")
+                self._queue("collision", _item("%s: %s" % (head, rest), head, rest))
         self.collisions_known = set(current)
 
     def _silence(self, now: float, enabled: bool, watchlist: list[str], silence_hours: int,
-                 defang: bool) -> list[str]:
+                 defang: bool) -> list[dict[str, str]]:
         limit = silence_hours * 3600.0
         alerts, silent = [], []
         self.alerted &= set(watchlist)
@@ -130,15 +134,16 @@ class Events:
                 label = _name(node, defang) if node else "(unknown)"
                 since = ("not heard for %s" % _hours(now - last_seen) if last_seen is not None
                          else "not heard in 30 days")
-                alerts.append("Silent: %s (%s) %s" % (label, _short(pubkey), since))
+                alerts.append(_item("Silent: %s (%s) %s" % (label, _short(pubkey), since),
+                                    label, "%s \u00B7 %s" % (_short(pubkey), since)))
         self.silent = silent
         return alerts
 
     # ---------------------------------------------------------------- batches
 
-    def _queue(self, kind: str, line: str) -> None:
+    def _queue(self, kind: str, item: dict[str, str]) -> None:
         if len(self._pending[kind]) < PENDING_NEW_MAX:
-            self._pending[kind].append(line)
+            self._pending[kind].append(item)
         else:
             self._overflow[kind] += 1
 
@@ -154,22 +159,24 @@ class Events:
         times = [t for t in self._batch_at.values() if t is not None]
         return max(times) if times else None
 
-    def due_batches(self, now: float) -> list[tuple[str, str]]:
-        """``(kind, text)`` for each kind with something pending and no batch in the last
-        BATCH_EVERY_S: at most BATCH_MAX lines, then "+N more"."""
+    def due_batches(self, now: float) -> list[tuple[str, str, dict[str, Any]]]:
+        """``(kind, text, embed)`` for each kind with something pending and no batch in the
+        last BATCH_EVERY_S: at most BATCH_MAX items, then "+N more". ``text`` is the plain
+        version (Slack, generic); ``embed`` is the Discord one (look.event_embed)."""
         out = []
         for kind in _KINDS:
             total = self.pending(kind)
             last = self._batch_at[kind]
             if not total or (last is not None and now - last < BATCH_EVERY_S):
                 continue
-            lines = self._pending[kind][:BATCH_MAX]
+            items = self._pending[kind][:BATCH_MAX]
+            lines = [it["line"] for it in items]
             title = ("New nodes heard (%d)" if kind == "new_node"
                      else "New hop-hash collisions (%d)") % total
             text = "\n".join([title + ":"] + ["- " + line for line in lines])
             if total > len(lines):
                 text += "\n+%d more" % (total - len(lines))
-            out.append((kind, text))
+            out.append((kind, text, look.event_embed(kind, items, total - len(items))))
             self._pending[kind], self._overflow[kind] = [], 0
             self._batch_at[kind] = now
         return out
@@ -189,6 +196,12 @@ class Events:
             out.append({"pubkey": pubkey, "name": node["name"] if node else "",
                         "heard": heard})
         return out
+
+
+def _item(line: str, name: str, value: str) -> dict[str, str]:
+    """One event: the plain ``line``, and the same as an embed field (``name`` in bold,
+    ``value`` under it)."""
+    return {"line": line, "name": name, "value": value}
 
 
 def _name(node: dict, defang: bool) -> str:

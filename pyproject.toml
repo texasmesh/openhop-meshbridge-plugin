@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "openhop-meshbridge-plugin"
-version = "1.1.0"
+version = "1.2.0"
 description = "Relay opted-in hashtag channels and mesh events from an openHop repeater to Discord, Slack or webhooks, and repeater sensors to Home Assistant"
 readme = "README.md"
 requires-python = ">=3.10"
