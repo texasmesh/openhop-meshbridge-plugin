@@ -6,7 +6,7 @@ import json
 import pytest
 
 from meshbridge import constants as C
-from meshbridge.relay import Relay
+from meshbridge.relay import Relay, channel_secret
 
 from grouptext import built, raw, row
 from helpers import NOW, Clock, add_hook, connected, deliver, reconfigure
@@ -48,6 +48,35 @@ async def test_a_message_is_relayed_as_channel_sender_text(openhop, openhop_http
     assert stats == [{"channel": "#bot", "target": "ops", "relayed": 1, "skipped_optout": 0,
                       "skipped_blocked": 0, "skipped_rate": 0, "last_at": NOW}]
     assert service.runtime_payload()["webhooks"][0]["relay"] == {"sent": 1, "dropped": 0}
+
+
+async def test_public_is_relayed_when_opted_in_by_name(openhop, openhop_http, receiver):
+    """B20: "Public" uses MeshCore's fixed key; #public is a different (hashtag) channel."""
+    service = await relay_service(openhop, openhop_http, receiver, channels=("Public",))
+    openhop_http.packets = [
+        row(built("#public", "bob", "hashtag", TS), NOW - 3),
+        row(built("Public", "alice", "hello public", TS), NOW - 2),
+    ]
+    await poll_and_deliver(service)
+    assert [p["json"] for p in receiver.posts] == [{
+        "text": "[Public] alice: hello public", "event": "relay", "source": "Mesh Bridge",
+        "channel": "Public", "sender": "alice", "message": "hello public"}]
+
+
+def test_public_key_is_meshcores():
+    """Pinned independently of the constant: MeshCore's Public channel hash byte is 0x11."""
+    from meshbridge._vendor.meshkit.channels import channel_hash_byte
+    secret = channel_secret("Public")
+    assert secret.hex() == "8b3387e9c5cdea6ac9e5edbaa115cd72"
+    assert channel_hash_byte(secret) == 0x11
+    assert channel_secret("#public") != secret
+
+
+async def test_public_is_not_relayed_unless_opted_in(openhop, openhop_http, receiver):
+    service = await relay_service(openhop, openhop_http, receiver, channels=("#bot",))
+    openhop_http.packets = [row(built("Public", "alice", "hello public", TS), NOW - 2)]
+    await poll_and_deliver(service)
+    assert receiver.posts == []
 
 
 async def test_polling_asks_for_type_5_limit_200_and_float_timestamps(openhop, openhop_http,

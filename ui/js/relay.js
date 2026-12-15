@@ -1,6 +1,6 @@
 'use strict';
-/* Mesh Bridge page, part 4: the Channel relay tab. Relay is off until a hashtag channel is opted
- * in by name (B20). Channel names and counts come from config.json and runtime.json and are shown
+/* Mesh Bridge page, part 4: the Channel relay tab. Relay is off until a hashtag channel, or Public,
+ * is opted in by name (B20). Channel names and counts come from config.json and runtime.json and are shown
  * as text only. The page tells the operator what they owe the people being relayed (B23). */
 
 let relayBusy = false, relayMsg = null, relayDirty = false, relaySaving = false, relayConfirm = null;
@@ -30,12 +30,14 @@ async function editChannels(fn, okText) {
   relayBusy = false; drawRelay(true);
   return ok;
 }
-const chMsg = (v) => (CHANNEL_RE.test(v) ? '' : !v || v === '#' ? 'Enter a hashtag channel, such as #mesh.'
-  : 'A hashtag channel is # followed by 1 to 31 letters, digits, _ or -.');
+const chMsg = (v) => (CHANNEL_RE.test(v) ? '' : !v || v === '#' ? 'Enter a hashtag channel, such as #mesh, or Public.'
+  : 'A hashtag channel is # followed by 1 to 31 letters, digits, _ or -. For the Public channel, type Public.');
+const PUBLIC_WARN = 'Public is every node’s default channel: nobody on it chose to be bridged, and you can’t tell them all. Relay it only if your community has agreed.';
 async function addChannel(ev) {
   ev.preventDefault();
   let v = els.chName.value.trim();
-  if (v && !v.startsWith('#')) v = '#' + v;
+  if (v.toLowerCase() === 'public') v = 'Public';  // the Public channel; #public is a hashtag channel
+  else if (v && !v.startsWith('#')) v = '#' + v;
   els.chName.value = v;
   const target = els.chTarget.value;
   let msg = chMsg(v);
@@ -43,7 +45,14 @@ async function addChannel(ev) {
   if (!msg && cfg && cfg.relay.channels.length >= LIMITS.channels) msg = 'Mesh Bridge relays at most ' + LIMITS.channels + ' channels. Remove one first.';
   if (!fieldError(fCh, msg)) { els.chName.focus(); return; }
   if (!fieldError(fChT, target ? '' : 'Choose the webhook to post to.')) { els.chTarget.focus(); return; }
-  if (await editChannels((list) => list.concat([{ channel: v, target }]), 'Relaying ' + v + ' to “' + target + '”. Tell people on ' + v + ' that it’s bridged.')) els.chName.value = '';
+  // #public is a hashtag channel, not Public: say so once; Add again with the same text goes ahead.
+  if (v.toLowerCase() === '#public' && els.chName.dataset.publicHint !== v) {
+    els.chName.dataset.publicHint = v;
+    fieldError(fCh, 'That’s the hashtag channel ' + v + ', not the Public channel. To relay Public, type Public. To relay ' + v + ' anyway, select Add channel again.');
+    els.chName.focus(); return;
+  }
+  delete els.chName.dataset.publicHint;
+  if (await editChannels((list) => list.concat([{ channel: v, target }]), 'Relaying ' + v + ' to “' + target + '”. ' + (v === 'Public' ? PUBLIC_WARN : 'Tell people on ' + v + ' that it’s bridged.'))) els.chName.value = '';
 }
 function channelRow(c, stats) {
   const sel = h('select', { 'data-fk': 'tgt:' + c.channel, disabled: relayBusy, on: { change: (e) => {
@@ -64,6 +73,7 @@ function channelRow(c, stats) {
       h('li', null, h('span', { class: 'count-v', text: fmtN(st.blocked) }), ' blocked sender'),
       h('li', null, h('span', { class: 'count-v', text: fmtN(st.rate) }), ' over rate limit')),
     h('p', { class: 'small muted', text: st.last_at ? 'Last relayed ' + ago(st.last_at) + ' (' + when(st.last_at) + ')' : 'Nothing relayed yet' }),
+    c.channel === 'Public' && note('warn', null, PUBLIC_WARN),
     missing && note('warn', null, 'The webhook “' + c.target + '” doesn’t exist any more, so nothing from ' + c.channel + ' is posted. Choose another one.'),
     relayConfirm === c.channel ? confirmRow('Stop relaying ' + c.channel + '? Messages already posted stay where they are.', 'Stop relaying',
       () => { relayConfirm = null; editChannels((list) => list.filter((x) => x.channel !== c.channel), 'Stopped relaying ' + c.channel + '.'); },
@@ -132,7 +142,7 @@ function buildRelay() {
   els.chOut = h('p', { class: 'result', role: 'status', tabindex: -1 });
   els.chName = h('input', { type: 'text', maxlength: 32, autocomplete: 'off', spellcheck: 'false', autocapitalize: 'off', placeholder: '#mesh' });
   els.chTarget = h('select');
-  fCh = field('f-ch', 'Hashtag channel', els.chName, 'As it’s named on the mesh. Private channels and Public can’t be relayed.');
+  fCh = field('f-ch', 'Channel', els.chName, 'As it’s named on the mesh, or Public for the Public channel. Private channels can’t be relayed.');
   fChT = field('f-ch-target', 'Post to', els.chTarget);
   els.chAdd = h('button', { type: 'submit', class: 'primary', text: 'Add channel' });
   els.chForm = h('form', { novalidate: true, class: 'add-row', on: { submit: addChannel } }, fCh.wrap, fChT.wrap, h('div', { class: 'actions' }, els.chAdd));
@@ -151,7 +161,7 @@ function buildRelay() {
     h('div', { class: 'actions' }, els.relaySave), els.relaySaveOut);
 
   tabPanels.relay.append(
-    panel('relay', 'Channel relay', 'Posts messages from hashtag channels you choose as “[#channel] sender: text”. Nothing else is sent: no signal, path, position or key. Private channels, Public and direct messages are never relayed.',
+    panel('relay', 'Channel relay', 'Posts messages from the hashtag channels you choose, and Public if you add it, as “[#channel] sender: text”. Nothing else is sent: no signal, path, position or key. Private channels and direct messages are never relayed.',
       h('div', { class: 'note warn notice' }, h('strong', { text: 'Before you relay a channel' }), els.notice),
       h('div', { class: 'gap-top' }, els.chList), els.chOut,
       h('h3', { class: 'sub-title', text: 'Add a channel' }), els.chForm, els.chNoHooks),

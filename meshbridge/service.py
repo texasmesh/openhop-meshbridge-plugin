@@ -986,10 +986,11 @@ def _relay(value: Any, problems: list[str]) -> dict[str, Any]:
         channel = entry.get("channel") if isinstance(entry, dict) else None
         target = entry.get("target") if isinstance(entry, dict) else None
         if (not isinstance(entry, dict) or set(entry) - {"channel", "target"}
-                or type(channel) is not str or not HASHTAG_RE.fullmatch(channel)
+                or type(channel) is not str
+                or not (channel == C.PUBLIC_CHANNEL or HASHTAG_RE.fullmatch(channel))
                 or type(target) is not str or not C.WEBHOOK_NAME_RE.fullmatch(target)):
-            problems.append("relay.channels: each entry must be {\"channel\": \"#name\", "
-                            "\"target\": \"<webhook name>\"}; one skipped")
+            problems.append("relay.channels: each entry must be {\"channel\": \"#name\" or "
+                            "\"Public\", \"target\": \"<webhook name>\"}; one skipped")
             continue
         if channel in seen:
             problems.append("relay.channels: %s is listed twice; the first is used" % channel)

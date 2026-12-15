@@ -10,7 +10,13 @@ from openhop_core.protocol.identity import LocalIdentity
 from openhop_core.protocol.packet_builder import PacketBuilder
 
 
+PUBLIC = bytes.fromhex("8b3387e9c5cdea6ac9e5edbaa115cd72")  # MeshCore's published key
+
+
 def hashtag(name: str) -> bytes:
+    """The channel's key: Public's fixed one, else sha256 of the hashtag name."""
+    if name == "Public":
+        return PUBLIC
     return hashlib.sha256(name.encode("ascii")).digest()[:16]
 
 

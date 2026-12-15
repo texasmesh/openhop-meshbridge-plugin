@@ -34,6 +34,10 @@ POLL_SECONDS_DEFAULT, POLL_SECONDS_RANGE = 15, (10, 120)
 SILENCE_HOURS_DEFAULT, SILENCE_HOURS_RANGE = 6, (1, 168)
 WATCHLIST_MAX = 50
 RELAY_CHANNELS_MAX = 20
+# B20: the Public channel, opted in by this exact name. Its key is MeshCore's fixed,
+# published one (MeshCore's docs/companion_protocol.md), not derived from the name.
+PUBLIC_CHANNEL = "Public"
+PUBLIC_SECRET = bytes.fromhex("8b3387e9c5cdea6ac9e5edbaa115cd72")
 BLOCKED_SENDERS_MAX = 200
 NOBRIDGE_DEFAULT, NOBRIDGE_MAX = "#nobridge", 32
 MQTT_PORT_DEFAULT = 8883

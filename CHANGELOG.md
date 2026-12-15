@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0
+
+- **Public can be relayed.** Add `Public` on the Channel relay tab (type `Public`; `#public` is a different, hashtag channel) and its messages are posted as `[Public] sender: text`, with the same filters, opt-out marker, blocklist and rate limit as hashtag channels. Public uses MeshCore's fixed, published key. It is off unless you add it, and the page warns that nobody on Public chose to be bridged. Private channels and direct messages are still never read.
+
 ## 1.0.0
 
 First release of Mesh Bridge.

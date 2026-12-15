@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "openhop-meshbridge-plugin"
-version = "1.0.0"
+version = "1.1.0"
 description = "Relay opted-in hashtag channels and mesh events from an openHop repeater to Discord, Slack or webhooks, and repeater sensors to Home Assistant"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -33,7 +33,7 @@ include = ["meshbridge*"]
 # (scripts/check_wheel_ui.py catches that in CI).
 [tool.setuptools.data-files]
 "share/openhop/plugins/meshbridge" = ["openhop-plugin.json", "config.default.json"]
-"share/openhop/plugins/meshbridge/ui" = ["ui/index.html", "ui/icon.png"]
+"share/openhop/plugins/meshbridge/ui" = ["ui/index.html", "ui/icon.png", "ui/*.json"]
 "share/openhop/plugins/meshbridge/ui/css" = ["ui/css/*.css"]
 "share/openhop/plugins/meshbridge/ui/js" = ["ui/js/*.js"]
 "share/openhop/plugins/meshbridge/ui/fonts" = ["ui/fonts/*.ttf", "ui/fonts/OFL.txt"]

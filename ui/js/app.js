@@ -30,7 +30,7 @@ const running = () => serviceStatus().level === 'ok';
 // ---------------------------------------------------------------- the contract's rules (DESIGN.md Contracts 1.0)
 const HEX64 = /^[0-9a-f]{64}$/;
 const NAME_RE = /^[A-Za-z0-9 _-]{1,32}$/;           // webhook name
-const CHANNEL_RE = /^#[A-Za-z0-9_-]{1,31}$/;        // hashtag channel
+const CHANNEL_RE = /^(#[A-Za-z0-9_-]{1,31}|Public)$/; // hashtag channel, or Public (B20)
 const FORMATS = { discord: 'Discord', slack: 'Slack', generic: 'Generic JSON' };
 const LIMITS = { channels: 20, watchlist: 50, blocked: 200, sender: 32 };
 const int0 = (v) => (Number.isInteger(v) && v >= 0 ? v : 0);
@@ -300,7 +300,7 @@ async function runSecretCmd(action, args, ms = CMD_WAIT_MS) {
 }
 
 // ---------------------------------------------------------------- tabs
-const TABS = [['connection', 'Connection'], ['webhooks', 'Webhooks'], ['relay', 'Channel relay'], ['events', 'Events'], ['mqtt', 'Home Assistant']];
+const TABS = [['connection', 'Connection'], ['webhooks', 'Webhooks'], ['relay', 'Channel relay'], ['events', 'Events'], ['mqtt', 'Home Assistant'], ['about', 'About']];
 let tab = 'connection';
 const tabBtns = {}, tabPanels = {};
 function buildTabs() {
@@ -623,7 +623,7 @@ function boot() {
   els.banners = h('div', { class: 'banners' });
   view.append(buildTabs(), els.banners, ...TABS.map(([id]) => tabPanels[id]));
   buildConnection(); buildWebhooks(); buildRelay(); buildEvents(); buildMqtt();
-  Object.assign(drawers, { webhooks: drawWebhooks, relay: drawRelay, events: drawEvents, mqtt: drawMqtt });
+  Object.assign(drawers, { webhooks: drawWebhooks, relay: drawRelay, events: drawEvents, mqtt: drawMqtt, about: () => renderAbout(tabPanels.about) });
   const fromHash = () => { const w = location.hash.slice(1); return TABS.some((t) => t[0] === w) ? w : null; };
   window.addEventListener('hashchange', () => { const w = fromHash(); if (w && w !== tab) setTab(w, false); });
   setTab(fromHash() || 'connection', false);

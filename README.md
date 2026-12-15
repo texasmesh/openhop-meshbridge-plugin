@@ -1,12 +1,12 @@
 # openhop-meshbridge-plugin
 
-**Mesh Bridge** is a plugin for the [openHop](https://openhop.dev) Repeater that sends what your repeater hears to places outside the mesh. It relays messages from hashtag channels you choose, and mesh events such as new nodes, silent repeaters and hop-hash collisions, to Discord, Slack or a generic webhook. It also publishes your repeater's sensors to Home Assistant over MQTT. It is receive-only: it never transmits and runs no companion. It reads packets and adverts that openHop has already stored, through openHop's own HTTP API on the same machine.
+**Mesh Bridge** is a plugin for the [openHop](https://openhop.dev) Repeater that sends what your repeater hears to places outside the mesh. It relays messages from hashtag channels you choose (and Public, if you add it), and mesh events such as new nodes, silent repeaters and hop-hash collisions, to Discord, Slack or a generic webhook. It also publishes your repeater's sensors to Home Assistant over MQTT. It is receive-only: it never transmits and runs no companion. It reads packets and adverts that openHop has already stored, through openHop's own HTTP API on the same machine.
 
 It needs openHop Repeater 1.1.4 or newer, and it needs an openHop API token. Read [Connect](#connect) before you install it: that token is more powerful than Mesh Bridge needs. Mesh Bridge also stores webhook addresses and an MQTT password, and it can post other people's messages to services you can't take them back from. Read [Channel relay](#channel-relay) before you turn that on.
 
 ## Features
 
-- **Channel relay:** messages on hashtag channels you opt in, posted to a webhook as `[#channel] sender: text`. Off until you choose a channel.
+- **Channel relay:** messages on hashtag channels you opt in, and optionally Public, posted to a webhook as `[#channel] sender: text`. Off until you choose a channel.
 - **Events:** a batched list of new nodes, an alert when a repeater on your watchlist goes silent, and a list of new hop-hash collisions. All off until you turn them on.
 - **Home Assistant:** repeater sensors (packets received and forwarded, uptime, noise floor, neighbours) and a "heard in the last hour" sensor per node on your watchlist, through MQTT discovery. Off until you enter a broker.
 
@@ -62,13 +62,14 @@ The address must match its format; the page refuses a Discord address that isn't
 
 ## Channel relay
 
-The relay reads group-text packets that your repeater has heard, decrypts those on the hashtag channels you chose, and posts them to a webhook. The relay is **off** until you add a channel on the **Channel relay** tab, and you can add up to 20, each sent to a webhook you name. A relay you switch on starts from now, not from old messages.
+The relay reads group-text packets that your repeater has heard, decrypts those on the channels you chose (hashtag channels, and Public if you added it), and posts them to a webhook. The relay is **off** until you add a channel on the **Channel relay** tab, and you can add up to 20, each sent to a webhook you name. A relay you switch on starts from now, not from old messages.
 
 **What is relayed.** Exactly one line per message, `[#channel] sender: text`, and nothing else: no signal strength, path, location or public key. The sender is the name typed in the message, cleaned and cut to 32 characters. The text has line breaks and control characters removed, whitespace collapsed, and is cut to 400 characters. (`Relay._one` in `meshbridge/relay.py`)
 
 **What is never relayed.**
 
-- Private channels, the Public channel and direct messages. Only hashtag channels, which you opt in by name, are ever opened: there is no field for a channel key, and direct messages are never fetched. (`meshbridge/relay.py`, `_plan` in `meshbridge/service.py`)
+- Private channels and direct messages. Only hashtag channels and Public, which you opt in by name, are ever opened: there is no field for a channel key, and direct messages are never fetched. (`meshbridge/relay.py`, `_plan` in `meshbridge/service.py`)
+- The Public channel, unless you add it. Type `Public` (not `#public`, which is a separate hashtag channel). Public uses MeshCore's fixed, published key, so anyone can read it. It is also every node's default channel: the people on it didn't choose to be bridged and you can't reach them all to tell them. Relay it only if your community has agreed. (`PUBLIC_CHANNEL` in `meshbridge/constants.py`)
 - A message that openHop heard a second time (duplicates), or one already relayed in the last 24 hours.
 - A message whose own clock is more than 15 minutes from when openHop received it, one that isn't valid UTF-8, or one without the `name: text` shape.
 - A message containing `#nobridge` (see below), or from a blocked sender.
@@ -129,7 +130,7 @@ Only fixed text and your own settings make up topics and IDs. Mesh data appears 
 - **Secrets.** The token, webhook addresses and MQTT password are set only through the page, never appear in `config.json`, and are never logged or shown again. The page shows a warning if one appears in settings.
 - **Mesh data is hostile.** Names and text come from anyone with a radio. They are cleaned of control and direction-override characters and escaped for each service, but cleaning can't make a message true. Sender names and node names are unverified.
 - **Relaying people's messages.** Tell people on each relayed channel. Mesh Bridge can't recall what it has posted. This is the largest risk of the plugin; weigh it before you turn on a channel.
-- **Inherent limits.** Hashtag channels are readable by anyone who knows the name. Other plugins on the same machine can read the token and the secrets. The token has no scope. Discord, Slack and your broker keep what you send them.
+- **Inherent limits.** Hashtag channels are readable by anyone who knows the name, and Public by anyone at all. Other plugins on the same machine can read the token and the secrets. The token has no scope. Discord, Slack and your broker keep what you send them.
 
 ## Development
 
@@ -150,3 +151,4 @@ Mesh Bridge is built from [openhop-plugin-starter](https://github.com/zfouts/ope
 ## License
 
 MIT. See [LICENSE](LICENSE).
+Licenses and attribution, outside services and what leaves the repeater: [docs/ATTRIBUTION.md](docs/ATTRIBUTION.md).
