@@ -65,7 +65,8 @@ transmits. Plugin id `meshbridge`, repo `zfouts/openhop-meshbridge-plugin`, made
    (topic injection, HA entity names)?
 4. Polling packets with an admin token every 15 s: rate and exposure, and anything about
    `filtered_packets` we should constrain.
-5. Anything about relaying people's channel messages off-mesh (they didn't consent to
+5. (Since 1.3.1 the page and README no longer ask the operator to announce the bridge; see B23.)
+   Anything about relaying people's channel messages off-mesh (they didn't consent to
    Discord): what notice or limits are owed?
 
 ---
@@ -120,10 +121,10 @@ Mesh Lens R2-R12 apply to the token, which has its own file and the name
   - Only `payload`, `packet_hash`, `timestamp` and `is_duplicate` are held in memory, plus `hops` (since 1.3.0): the length of `original_path` for flood-routed copies (`route` 0 or 1; none is 0, other routes or a malformed path are unknown). The path itself is dropped as the row arrives. No text is stored.
 
 **People being relayed:**
-- **B20** Relay is off by default. Each hashtag channel is opted in by name, and so is Public (the exact name `Public`, using MeshCore's fixed published key; added in 1.1.0, off unless added, with a stronger warning on the page because its members never opted in). There's no raw-key field, so private channels are never relayed, and DMs are never fetched.
+- **B20** Relay is off by default. Each hashtag channel is opted in by name, and so is Public (the exact name `Public`, using MeshCore's fixed published key; added in 1.1.0, off unless added). There's no raw-key field, so private channels are never relayed, and DMs are never fetched.
 - **B21** Messages containing `#nobridge` (configurable) are skipped, and there's an operator blocklist of sender names.
 - **B22** Only `[#channel] sender: text` is relayed, plus the hop count (since 1.3.0: the Discord footer and a generic `hops` field; the plain line is unchanged). No SNR, path or repeater hashes, location or pubkey. Accepted: "direct" and small counts hint where a sender is (in range of this repeater); the README says so.
-- **B23** The README and page tell the operator to announce the bridge on each relayed channel, and say the plugin can't recall what reaches Discord or Slack.
+- **B23** The README and page say the plugin can't recall what reaches Discord or Slack. (Since 1.3.1 they no longer tell the operator to announce the bridge or warn about relaying Public: that is the operator's call, not the plugin's.)
 
 Accepted as inherent:
 - hashtag channels are readable by name, and Public by anyone (its key is published);

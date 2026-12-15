@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1
+
+- New logo and icon, provided by the project owner.
+- Catalogue category is now `integration` (was the template's `utility`).
+- The Channel relay tab and README no longer tell you to announce the bridge on each channel, and the Public channel no longer carries a warning. The page still says that posted messages can't be recalled and that sender names aren't verified.
+
 ## 1.3.0
 
 - **Hop count on relayed messages.** Discord's footer now shows how many hops the message took to reach your repeater (`📡 #bot · 3 hops · Mesh Bridge`, or `direct`), and generic webhooks get a `hops` field (null when unknown). It's the length of the path openHop recorded for the first copy heard. Only the number is kept: the path is dropped as the row arrives, and no repeater hashes are ever relayed. The plain `[#channel] sender: text` line, and so Slack, is unchanged.
