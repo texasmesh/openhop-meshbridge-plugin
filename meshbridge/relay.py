@@ -23,11 +23,14 @@ from .constants import (
 
 PAYLOAD_HEX_MAX = 2 * 256  # a LoRa frame is at most 255 bytes
 PACKET_HASH_MAX = 128
-ROW_KEYS = ("payload", "packet_hash", "timestamp", "is_duplicate")  # B19: all that is kept,
-# plus "hops", the length of the path the copy arrived with (the path itself is dropped)
+# B19: all that is kept of a row, with "hops" (the length of the path the copy arrived
+# with; the path itself is dropped).
+ROW_KEYS = ("payload", "packet_hash", "timestamp", "is_duplicate")
 FLOOD_ROUTES = (0, 1)  # transport flood, flood: the path is the hops taken so far
 HOPS_MAX = 64          # MeshCore's longest path
-PATH_JSON_MAX = 64 * 9 + 2  # 64 quoted 3-byte hashes and separators
+# openHop writes the path with json.dumps: at most 64 1-byte hashes as '"AB", ' = 384
+# characters (2-byte: 32 hops, 3-byte: 21). Anything far longer isn't a real path.
+PATH_JSON_MAX = 64 * 9 + 2
 
 # (channel name, target name, text, fields) -> True when it was queued.
 Send = Callable[[str, str, str, dict], bool]
@@ -52,7 +55,9 @@ def hop_count(row: dict) -> int | None:
     heard straight from the sender. None when unknown (not flood-routed, or malformed)."""
     if row.get("route") not in FLOOD_ROUTES or type(row.get("route")) is not int:
         return None
-    path = row.get("original_path")
+    if "original_path" not in row:
+        return None  # an openHop that doesn't send it: unknown, not "direct"
+    path = row["original_path"]
     if path is None:
         return 0
     if type(path) is str:

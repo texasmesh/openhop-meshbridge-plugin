@@ -122,7 +122,7 @@ Mesh Lens R2-R12 apply to the token, which has its own file and the name
 **People being relayed:**
 - **B20** Relay is off by default. Each hashtag channel is opted in by name, and so is Public (the exact name `Public`, using MeshCore's fixed published key; added in 1.1.0, off unless added, with a stronger warning on the page because its members never opted in). There's no raw-key field, so private channels are never relayed, and DMs are never fetched.
 - **B21** Messages containing `#nobridge` (configurable) are skipped, and there's an operator blocklist of sender names.
-- **B22** Only `[#channel] sender: text` is relayed, plus the hop count (since 1.3.0: the Discord footer and a generic `hops` field; the plain line is unchanged). No SNR, path or repeater hashes, location or pubkey.
+- **B22** Only `[#channel] sender: text` is relayed, plus the hop count (since 1.3.0: the Discord footer and a generic `hops` field; the plain line is unchanged). No SNR, path or repeater hashes, location or pubkey. Accepted: "direct" and small counts hint where a sender is (in range of this repeater); the README says so.
 - **B23** The README and page tell the operator to announce the bridge on each relayed channel, and say the plugin can't recall what reaches Discord or Slack.
 
 Accepted as inherent:

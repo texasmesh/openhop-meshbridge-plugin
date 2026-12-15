@@ -275,7 +275,8 @@ async def test_b19_too_many_pages_is_a_gap_and_a_problem(openhop, openhop_http, 
     assert service._cursor == NOW - 1.0          # moved on, so the next poll is not stuck
 
 
-async def test_b19_rows_are_cut_to_four_fields(openhop, openhop_http, receiver, monkeypatch):
+async def test_b19_rows_are_cut_to_what_the_relay_uses(openhop, openhop_http, receiver,
+                                                       monkeypatch):
     seen = []
     original = Relay.process
 
@@ -390,10 +391,22 @@ async def test_a_relay_switched_on_starts_from_now(openhop, openhop_http, receiv
     (1, "[1, 2]", None),
     (1, '["AA"]' * 200, None),          # too long to be a path
     (1, '[' + ", ".join(['"AA"'] * 65) + ']', None),
+    (True, '["AA"]', None),             # a bool is not a route
+    (1.0, '["AA"]', None),
+    ([1], '["AA"]', None),
+    (1, "NaN", None),
+    (1, '[["AA"]]', None),
+    (1, "[" * 578, None),               # deep nesting, within the length cap
+    (1, b'["AA"]', None),
 ])
 def test_hop_count(route, path, hops):
     from meshbridge.relay import hop_count
     assert hop_count({"route": route, "original_path": path}) == hops
+
+
+def test_hop_count_without_the_path_key_is_unknown():
+    from meshbridge.relay import hop_count
+    assert hop_count({"route": 1}) is None
 
 
 async def test_hops_on_discord_footer_and_generic_field(openhop, openhop_http, receiver):
