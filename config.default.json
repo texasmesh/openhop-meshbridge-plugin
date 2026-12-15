@@ -1,5 +1,30 @@
 {
   "schema_version": 1,
-  "greeting": "Hello from Mesh Bridge",
-  "status_every_s": 30
+  "openhop_url": "http://127.0.0.1:8000",
+  "poll_seconds": 15,
+  "event_target": null,
+  "events": {
+    "new_node": false,
+    "silence": false,
+    "collision": false
+  },
+  "silence_hours": 6,
+  "watchlist": [],
+  "relay": {
+    "channels": [],
+    "nobridge_marker": "#nobridge",
+    "blocked_senders": [],
+    "relay_links": false
+  },
+  "mqtt": {
+    "enabled": false,
+    "host": "",
+    "port": 8883,
+    "tls": true,
+    "username": "",
+    "ca_file": "",
+    "base_topic": "meshbridge",
+    "discovery_prefix": "homeassistant",
+    "sensors_every_s": 60
+  }
 }

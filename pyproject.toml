@@ -12,6 +12,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [
   "openhop-core>=1.1.1,<2",   # meshkit (vendored in <pkg>/_vendor) uses its channel crypto
+  "paho-mqtt>=2.1,<3",        # Home Assistant over MQTT; imported only when MQTT is enabled (B18)
 ]
 
 [project.optional-dependencies]
