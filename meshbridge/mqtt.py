@@ -333,7 +333,9 @@ class _Session(threading.Thread):
         super().__init__(name="meshbridge-mqtt", daemon=True)
         self.bridge, self.settings, self.password = bridge, settings, password
         self._previous = previous  # finishes first, so its "offline" never follows our "online"
-        self._stop = threading.Event()
+        # Not `_stop`: threading.Thread has a private _stop() method (Python <= 3.12) that
+        # join() calls; shadowing it with an Event breaks every stop on 3.11/3.12.
+        self._halt = threading.Event()
         self._connected = False
         self._birth = False      # HA (re)started: republish everything
         self._synced = -1        # the snapshot version last published
@@ -341,7 +343,7 @@ class _Session(threading.Thread):
         self._refused = False
 
     def stop(self) -> None:
-        self._stop.set()
+        self._halt.set()
 
     # paho callbacks (run inside client.loop(), on this thread)
 
@@ -367,7 +369,7 @@ class _Session(threading.Thread):
             self._previous.join(MQTT_CONNECT_TIMEOUT_S + 2.0)
             self._previous = None
         backoff = MQTT_BACKOFF_S
-        while not self._stop.is_set():
+        while not self._halt.is_set():
             self._connected, self._refused = False, False
             self.bridge._report(self, "connecting", None)
             try:
@@ -375,7 +377,7 @@ class _Session(threading.Thread):
                                   self._on_connect, self._on_message)
             except Exception as exc:
                 self.bridge._report(self, "error", error_phrase(exc))
-                self._stop.wait(backoff)
+                self._halt.wait(backoff)
                 backoff = min(backoff * 2, MQTT_BACKOFF_MAX_S)
                 continue
             try:
@@ -384,19 +386,19 @@ class _Session(threading.Thread):
                 lost = "connection lost (%s)" % type(exc).__name__
             finally:
                 self._close(client)
-            if self._stop.is_set():
+            if self._halt.is_set():
                 return
             if self._connected:
                 backoff = MQTT_BACKOFF_S
             if not self._refused:
                 self.bridge._report(self, "error", lost)
-            self._stop.wait(backoff)
+            self._halt.wait(backoff)
             backoff = min(backoff * 2, MQTT_BACKOFF_MAX_S)
 
     def _serve(self, client: Any) -> str:
         """Loop until stopped or the connection fails; returns why it ended."""
         started = time.monotonic()
-        while not self._stop.is_set():
+        while not self._halt.is_set():
             if client.loop(timeout=0.5) != 0:
                 return "connection lost"
             if self._refused:
@@ -410,7 +412,7 @@ class _Session(threading.Thread):
 
     def _sync(self, client: Any) -> None:
         with self.bridge._sync_lock:  # an old session's last pass never interleaves
-            if not self._stop.is_set():
+            if not self._halt.is_set():
                 self._sync_locked(client)
 
     def _sync_locked(self, client: Any) -> None:
