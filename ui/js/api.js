@@ -1,8 +1,12 @@
 'use strict';
-/* Starter page, part 1: helpers and the openHop API. Vanilla JS, no build step, no CDN.
- * Security: everything that comes from the service or the network goes into the page through
- * textContent or setAttribute. There is no HTML parsing anywhere on this page, so a hostile
- * string (a greeting, an error) can never become markup or script. */
+/* Mesh Bridge page, part 1: helpers, the plugin mailbox and openHop's API. Vanilla JS, no build
+ * step, no CDN. Security (DESIGN.md R6, B13, B14): everything that comes from the service, the mesh
+ * or the network goes into the page through textContent (h()). There is no HTML parsing anywhere on
+ * this page and no style or href is ever built from data, so a hostile node name, channel or error
+ * can never become markup, script, a link or a style. This page is same-origin with openHop's admin
+ * UI: XSS here would be an admin takeover.
+ * Secrets (the openHop token, webhook URLs, the MQTT password) pass through config.json only inside
+ * one _cmd, which this page takes straight back out (R2a). They are never shown, stored or logged. */
 
 /* Follow openHop's theme. openHop keeps the user's theme id in the openhop_theme cookie (same
  * origin as this page) and puts it on <html> as data-theme, plus a "dark" class for every theme
@@ -90,8 +94,11 @@ async function api(method, url, body) {
     throw new Error('Cannot reach the repeater (' + e.message + ')');
   }
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401) throw new Error('Sign-in required. Sign in to openHop, then reload this page.');
-  if (!res.ok || data.success === false) throw new Error(data.error || data.message || 'HTTP ' + res.status);
+  // Errors carry the HTTP status (callers tell "not found" apart) and a bounded message, never
+  // the request: a request body can hold a token, a webhook URL or a password.
+  const fail = (msg) => Object.assign(new Error(msg), { status: res.status });
+  if (res.status === 401) throw fail('Sign-in required. Sign in to openHop, then reload this page.');
+  if (!res.ok || data.success === false) throw fail(str(data.error, 200) || str(data.message, 200) || 'HTTP ' + res.status);
   return data;
 }
 
@@ -136,21 +143,101 @@ function hasOpenCmd(c) {
   return !!m && cmdCtx.now() - Number(m[1]) <= CMD_MAX_AGE_MS;
 }
 
+/* Every config write in this page goes through one queue, so two writes never interleave their
+ * read-modify-write. That matters for secrets: a settings save that read the config while a
+ * set_webhook command (URL inside) was in it must not write it back after we removed it. */
+let cfgQueue = Promise.resolve();
+function withConfig(fn) {
+  const run = cfgQueue.then(() => fn());
+  cfgQueue = run.catch(() => {});
+  return run;
+}
+/* A processed or expired _cmd is dead weight in the config; drop it whenever we save. */
+function dropDeadCmd(c) { if ('_cmd' in c && !hasOpenCmd(c._cmd)) delete c._cmd; return c; }
+
+/* Change some settings: re-read the saved config (openHop replaces, it does not merge), apply
+ * edit(config), save. An open command survives; a finished one is dropped. */
+const saveConfig = (edit) => withConfig(async () => {
+  const c = dropDeadCmd(await fetchConfig(true));
+  edit(c);
+  await postConfig(c);
+});
+
 /* Send a command: re-read the saved config (so nothing else is clobbered), add _cmd, save.
  * Never overwrite a _cmd the service hasn't picked up: wait for it, up to 15 s, then give up.
- * Returns the command id; watch runtime.mailbox.results[id] for the answer. */
-async function sendCmd(action, args) {
-  const deadline = Date.now() + 15000;
-  for (;;) {
-    const payload = await fetchConfig(true);
-    if (!hasOpenCmd(payload._cmd)) {
-      const id = cmdId();
-      payload._cmd = { id, action, args: args || {} };
-      await postConfig(payload);
-      return id;
+ * Returns the command id; watch runtime.mailbox.results[id] for the answer. `track.id` is set
+ * BEFORE the save, so a caller whose save failed half-way still knows which command to take back
+ * out of the config. */
+function sendCmd(action, args, track) {
+  return withConfig(async () => {
+    const deadline = Date.now() + 15000;
+    for (;;) {
+      const payload = await fetchConfig(true);
+      if (!hasOpenCmd(payload._cmd)) {
+        const id = cmdId();
+        if (track) track.id = id;
+        payload._cmd = { id, action, args: args || {} };
+        await postConfig(payload);
+        return id;
+      }
+      if (Date.now() > deadline) throw new Error('Another action is still waiting for the service. Try again in a moment.');
+      await sleep(1000);
+      await cmdCtx.refresh();
     }
-    if (Date.now() > deadline) throw new Error('Another action is still waiting for the service. Try again in a moment.');
-    await sleep(1000);
-    await cmdCtx.refresh();
+  });
+}
+
+/* Commands whose args carry a secret. */
+const SECRET_ACTIONS = new Set(['connect', 'set_webhook', 'set_mqtt_password']);
+const isSecretCmd = (c) => isObj(c) && SECRET_ACTIONS.has(c.action);
+/* R2a: a secret rides in config.json only for as long as the service needs to pick it up. Re-save
+ * the config without command `id` (whether or not it ran) and without any secret-carrying command
+ * that is no longer open. A command from another tab that is still waiting stays. Saves only if
+ * something changed. */
+const clearCmd = (id) => withConfig(async () => {
+  const c = await fetchConfig(true), cmd = c._cmd;
+  if (!('_cmd' in c)) return false;
+  if (isObj(cmd) && (cmd.id === id || isSecretCmd(cmd) && !hasOpenCmd(cmd))) delete c._cmd;
+  else dropDeadCmd(c);
+  if ('_cmd' in c) return false;
+  await postConfig(c);
+  return true;
+});
+
+// ---------------------------------------------------------------- openHop API tokens (R11)
+/* openHop tokens are full administrator credentials with no scope and no expiry. The page creates
+ * one, hands it to the service once, and keeps no copy: it is never shown, stored or logged. */
+const TOKEN_PREFIX = 'Mesh Bridge plugin (meshbridge)';
+const API_TOKENS = '/api/auth/tokens';
+const TOKEN_RE = /^[A-Za-z0-9_-]{20,200}$/;     // what the service's connect action accepts
+const isId = (v) => Number.isInteger(v) && v > 0;
+function localDay(d = new Date()) {
+  const p = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+/* Returns {token, token_id}. The caller must drop its reference as soon as it is handed over. */
+async function createToken() {
+  const r = await api('POST', API_TOKENS, { name: TOKEN_PREFIX + ' ' + localDay() });
+  const out = { token: typeof r.token === 'string' ? r.token : '', token_id: r.token_id };
+  if (!isId(out.token_id)) throw new Error('openHop answered without a token id.');
+  if (!TOKEN_RE.test(out.token)) {
+    // Not a token Mesh Bridge can use: revoke it at once rather than leave it behind.
+    await revokeToken(out.token_id).catch(() => {});
+    throw new Error('openHop returned a token in an unexpected format, so it was revoked again.');
   }
+  return out;
+}
+/* [{id, name, created_at, last_used}]: names are text anyone with a token can set, so they are
+ * shown as text only; times are epoch seconds or null. */
+async function listTokens() {
+  const r = await api('GET', API_TOKENS);
+  const num = (v) => (typeof v === 'number' && isFinite(v) ? v : null);
+  return (Array.isArray(r.tokens) ? r.tokens : []).filter((t) => isObj(t) && isId(t.id))
+    .map((t) => ({ id: t.id, name: str(t.name, 120), created_at: num(t.created_at), last_used: num(t.last_used) }));
+}
+/* Revoke by id. Already gone (404) counts as revoked. */
+async function revokeToken(id) {
+  if (!isId(id)) throw new Error('Not a token id.');
+  try { await api('DELETE', API_TOKENS + '/' + id); }
+  catch (e) { if (e.status !== 404) throw e; }
 }
