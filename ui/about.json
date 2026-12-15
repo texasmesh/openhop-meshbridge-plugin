@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "Mesh Bridge",
   "id": "meshbridge",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "repository": "zfouts/openhop-meshbridge-plugin",
   "summary": "Mesh Bridge relays the hashtag channels you opt in (and Public, if you add it), and mesh events (new nodes, silent repeaters, hop-hash collisions), from an openHop repeater to Discord, Slack or any JSON webhook, and publishes repeater sensors to Home Assistant over MQTT. It reads openHop's own API on this repeater and never transmits on the mesh.",
   "copyright": "Copyright (c) 2026 openhop-meshbridge-plugin contributors",
@@ -71,7 +71,7 @@
     },
     {
       "to": "The webhook a channel relays to (Discord, Slack or your own)",
-      "what": "POST of one line per message: [#channel] sender: text (text up to 400 characters, links defanged unless Relay links is on). Discord also gets the name Mesh Bridge; a generic webhook gets JSON with text, event, source (Mesh Bridge), channel, sender and message. No position, signal, path or pubkey. User-Agent meshkit/<version>.",
+      "what": "POST of one line per message: [#channel] sender: text (text up to 400 characters, links defanged unless Relay links is on). Discord gets the same three parts as an embed (sender, text, channel, plus a colour) under the name Mesh Bridge, with no URL, image or icon; a generic webhook gets JSON with text, event, source (Mesh Bridge), channel, sender and message. No position, signal, path or pubkey. User-Agent meshkit/<version>.",
       "when": "For channels you opt in only. Skipped: messages containing the opt-out marker (#nobridge by default), blocked senders, and over 5 per sender in 10 minutes. At most 30 an hour per webhook."
     },
     {
@@ -114,7 +114,7 @@
     },
     {
       "name": "meshkit",
-      "version": "0.1.0",
+      "version": "0.3.0",
       "license": "MIT",
       "url": "https://github.com/zfouts/openhop-meshkit",
       "kind": "vendored-code",
@@ -205,6 +205,6 @@
   "sbom": {
     "format": "CycloneDX 1.5",
     "components": 10,
-    "url": "https://github.com/zfouts/openhop-meshbridge-plugin/releases/download/v1.0.0/sbom.cdx.json"
+    "url": "https://github.com/zfouts/openhop-meshbridge-plugin/releases/download/v1.2.0/sbom.cdx.json"
   }
 }

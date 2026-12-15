@@ -3,6 +3,7 @@
 import json
 
 from meshbridge import constants as C
+from meshbridge import look
 from meshbridge.events import Events
 
 from helpers import NOW, Clock, add_hook, advert, connected, deliver, pk, reconfigure
@@ -11,10 +12,10 @@ HOUR = 3600.0
 
 
 async def events_service(openhop, openhop_http, receiver, *, events=None, watchlist=(),
-                         clock=None, mono=None, **config):
+                         clock=None, mono=None, fmt="generic", **config):
     clock, mono = clock or Clock(NOW), mono or Clock(1000.0)
     service = await connected(openhop, openhop_http, clock=clock, mono=mono)
-    await add_hook(service, "ops", receiver.url())
+    await add_hook(service, "ops", receiver.url(), fmt)
     await reconfigure(service, openhop, openhop_http, event_target="ops",
                       events={"new_node": True, "silence": True, "collision": True,
                               **(events or {})},
@@ -168,3 +169,50 @@ def test_malformed_state_is_ignored():
                 {"new_since": float("nan")}):
         events.load_state(bad)
     assert events.state() == {"new_since": None, "collisions": [], "silent": []}
+
+
+# ---------------------------------------------------------------------- on Discord
+
+
+async def test_new_nodes_on_discord_are_an_embed_with_a_field_each(openhop, openhop_http,
+                                                                   receiver):
+    service, clock, mono = await events_service(openhop, openhop_http, receiver, fmt="discord")
+    await service.poll()
+    openhop_http.adverts = {"Chat Node": [
+        advert("%064x" % (i + 1), "Chat Node", name="n_%02d" % i, ago=10, first_ago=60 - i,
+               now=clock.t + 200) for i in range(22)]}
+    await tick(service, clock, mono, 200)
+    body = receiver.posts[0]["json"]
+    assert "content" not in body and body["allowed_mentions"] == {"parse": []}
+    (embed,) = body["embeds"]
+    assert embed["title"] == "\U0001F195 New nodes heard \\(22\\)"  # shown as "(22)"
+    assert embed["color"] == look.EVENT_STYLE["new_node"][3]
+    assert len(embed["fields"]) == C.BATCH_MAX
+    assert embed["fields"][0] == {"name": "n\\_00", "value": "Chat Node \u00B7 00000000",
+                                  "inline": True}
+    assert embed["footer"] == {"text": "Mesh Bridge \u00B7 +2 more not shown"}
+
+
+async def test_silence_and_collisions_on_discord(openhop, openhop_http, receiver):
+    watched = pk("ab", "1")
+    openhop_http.adverts = {"Repeater": [advert(watched, name="hill", ago=7 * HOUR),
+                                         advert(pk("cd", "1"), name="two")]}
+    service, clock, mono = await events_service(openhop, openhop_http, receiver, fmt="discord",
+                                                watchlist=[watched], silence_hours=6,
+                                                events={"new_node": False})
+    await service.poll()
+    await deliver(service)
+    (silence,) = receiver.posts[0]["json"]["embeds"]
+    assert silence == {"title": "\U0001F507 Repeater gone quiet",
+                       "color": look.EVENT_STYLE["silence"][3],
+                       "footer": {"text": "Mesh Bridge"},
+                       "fields": [{"name": "hill", "value": "ab111111 \u00B7 not heard for 7 h",
+                                   "inline": False}]}
+    openhop_http.adverts["Repeater"].append(advert(pk("cd12", "3"), name="three",
+                                                   now=clock.t + 200))
+    await tick(service, clock, mono, 200)
+    (collision,) = receiver.posts[-1]["json"]["embeds"]
+    assert collision["title"] == "\u26A0\uFE0F New hop\\-hash collision"
+    assert collision["fields"] == [{"name": "1\\-byte prefix cd",
+                                    "value": "three \\(cd123333\\), two \\(cd111111\\)",
+                                    "inline": False}]

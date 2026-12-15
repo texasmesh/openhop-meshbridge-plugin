@@ -48,9 +48,19 @@ Add webhooks on the **Webhooks** tab, then point the relay and the events at the
 
 | Format | Address must be | What is posted |
 |---|---|---|
-| Discord | `https://discord.com/api/webhooks/...` (or `discordapp.com`) | `content` with Discord markdown escaped and at most 2000 characters; `allowed_mentions` set to parse nothing, so `@everyone` and role pings do nothing; `flags: 4`, so link embeds are suppressed; the username is always "Mesh Bridge", never taken from mesh data |
+| Discord | `https://discord.com/api/webhooks/...` (or `discordapp.com`) | A rich embed and no `content` (see **How it looks on Discord** below). Markdown is escaped wherever Discord renders it, and every part is cut to Discord's limits. `allowed_mentions` is set to parse nothing, so `@everyone` and role pings do nothing. The embed never carries a URL, image or icon, and mesh text is never in `content`, so Discord makes no link previews. The username is always "Mesh Bridge", never taken from mesh data |
 | Slack | `https://hooks.slack.com/...` | `text` with `&`, `<` and `>` escaped; link and media unfurling off |
 | Generic | any `https` address, with no user, password or fragment | JSON with `text`, `event` and `source` (`Mesh Bridge`); a zero-width joiner after every `@` in `text`. Relayed messages also carry the raw fields `channel`, `sender` and `message` |
+
+**How it looks on Discord.** Each post is an embed with a coloured bar. (`meshbridge/look.py`)
+
+- **Relayed message:** the sender's name on top, the message as the body, and `📡 #channel · Mesh Bridge` in the footer. Each channel keeps its own colour, so you can tell channels apart at a glance; Public is always blurple.
+- **New nodes:** a green card titled `🆕 New nodes heard (N)`, with one tile per node (name, type and key prefix), three to a row.
+- **Hop-hash collisions:** an orange card titled `⚠️ New hop-hash collisions (N)`, one entry per prefix with its members.
+- **Silent repeater:** a red card titled `🔇 Repeater gone quiet`, with the node's name, key prefix and how long it has been quiet.
+- **Test:** a green `✅ Mesh Bridge is connected` card.
+
+Slack and generic webhooks get the same plain text as before.
 
 The address must match its format; the page refuses a Discord address that isn't on Discord. (`check_url` and `build_payload` in `meshbridge/_vendor/meshkit/webhook.py`) Webhooks are sent with a 10-second timeout, no redirects, and only `https`. A generic webhook can point at an internal address on your network, so only an administrator should be able to add one.
 
@@ -81,7 +91,7 @@ Nothing about a message is kept: only its packet hash (for 24 hours, at most 10,
 
 **Links.** Links are defanged by default: `https://example.com` is posted as `https[:]//example.com`, so a chat client doesn't make it clickable. Turn on **Relay links** (`relay_links`) only if you accept that anyone on the mesh can put a clickable link in your Discord or Slack. This also applies to names in sender and node fields.
 
-**Pings and embeds.** On Discord, mentions are switched off and link previews are suppressed. On Slack, link previews are off and `&`, `<` and `>` are escaped. On a generic webhook, `@` is broken with a zero-width joiner. How a generic receiver renders the text is up to the receiver.
+**Pings and embeds.** On Discord, mentions are switched off, and the only embed is Mesh Bridge's own, so no link previews are made. On Slack, link previews are off and `&`, `<` and `>` are escaped. On a generic webhook, `@` is broken with a zero-width joiner. How a generic receiver renders the text is up to the receiver.
 
 **Anyone can post as any name.** A hashtag channel is a name, and anyone who knows the name can read it and write to it as any sender. Mesh Bridge can't tell who really sent a message; sender names are shown as typed on the mesh and are unverified. Don't treat a relayed line as coming from the person it names.
 

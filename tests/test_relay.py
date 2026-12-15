@@ -6,6 +6,7 @@ import json
 import pytest
 
 from meshbridge import constants as C
+from meshbridge import look
 from meshbridge.relay import Relay, channel_secret
 
 from grouptext import built, raw, row
@@ -191,10 +192,26 @@ async def test_b2_discord_payload(openhop, openhop_http, receiver):
     openhop_http.packets = [row(built("#bot", "_m_", text, TS), NOW - 1)]
     await poll_and_deliver(service)
     body = receiver.posts[0]["json"]
+    # B2 with meshkit 0.3 embeds: no content (nothing for Discord to unfurl), no mentions,
+    # markdown escaped where Discord renders it; author and footer are plain text there.
     assert body == {
-        "content": r"\[\#bot\] \_m\_: @everyone \*\*bold\*\* \[x\]\(https\[:\]//evil\) \# h "
-                   r"\> q \`c\` \|\|s\|\| \-",
-        "allowed_mentions": {"parse": []}, "flags": 4, "username": "Mesh Bridge"}
+        "embeds": [{
+            "author": {"name": "_m_"},
+            "description": r"@everyone \*\*bold\*\* \[x\]\(https\[:\]//evil\) \# h "
+                           r"\> q \`c\` \|\|s\|\| \-",
+            "color": look.channel_color("#bot"),
+            "footer": {"text": "\U0001F4E1 #bot \u00B7 Mesh Bridge"}}],
+        "allowed_mentions": {"parse": []}, "username": "Mesh Bridge"}
+
+
+async def test_public_has_its_own_colour_on_discord(openhop, openhop_http, receiver):
+    service = await relay_service(openhop, openhop_http, receiver, fmt="discord",
+                                  channels=("Public",))
+    openhop_http.packets = [row(built("Public", "alice", "hi", TS), NOW - 1)]
+    await poll_and_deliver(service)
+    (embed,) = receiver.posts[0]["json"]["embeds"]
+    assert embed["color"] == look.PUBLIC_COLOR
+    assert embed["footer"] == {"text": "\U0001F4E1 Public \u00B7 Mesh Bridge"}
 
 
 async def test_b3_slack_payload(openhop, openhop_http, receiver):

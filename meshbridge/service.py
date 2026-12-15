@@ -36,6 +36,7 @@ from ._vendor.meshkit.token import (
     TokenStore, TokenStoreError, token_like_in, validate_token, validate_token_id,
 )
 from ._vendor.meshkit.webhook import WebhookWorker, check_url, host_of
+from . import look
 from .events import Events
 from .manager import ManagerError, PluginManager, manager_socket
 from .mqtt import MqttBridge, plain_allowed, probe, stats_values, valid_host
@@ -368,8 +369,8 @@ class Service:
         alerts = self.events.update(rows, now, enabled=enabled, watchlist=self.cfg["watchlist"],
                                     silence_hours=self.cfg["silence_hours"],
                                     defang=not self.cfg["relay"]["relay_links"])
-        for text in alerts:
-            self._send_event("silence", text)
+        for alert in alerts:
+            self._send_event("silence", alert["line"], look.event_embed("silence", [alert]))
         if self.events.changed:
             self._write_json(C.EVENTS_STATE_FILE, self.events.state())
             self.events.changed = False
@@ -380,8 +381,8 @@ class Service:
         if self.cfg["event_target"] not in self._targets:
             self.events.clear_pending()
             return
-        for kind, text in self.events.due_batches(now):
-            self._send_event(kind, text)
+        for kind, text, embed in self.events.due_batches(now):
+            self._send_event(kind, text, embed)
 
     # ---------------------------------------------------------------- webhooks
 
@@ -389,17 +390,20 @@ class Service:
         hook = self._targets.get(target)
         if hook is None:
             return False
-        why = self.webhooks.enqueue(hook, text, "relay", event="relay", fields=fields)
+        why = self.webhooks.enqueue(hook, text, "relay", event="relay", fields=fields,
+                                    embed=look.relay_embed(channel, fields["sender"],
+                                                           fields["message"]))
         if why is not None:
             self._count(target, "relay", "dropped")
         return why is None
 
-    def _send_event(self, kind: str, text: str) -> str | None:
+    def _send_event(self, kind: str, text: str,
+                    embed: dict[str, Any] | None = None) -> str | None:
         name = self.cfg["event_target"]
         hook = self._targets.get(name or "")
         if hook is None:
             return "webhook not configured"
-        why = self.webhooks.enqueue(hook, text, "event", event=kind)
+        why = self.webhooks.enqueue(hook, text, "event", event=kind, embed=embed)
         if why is not None:
             self._count(name, "event", "dropped")
         return why
@@ -688,7 +692,8 @@ class Service:
         hook = self._targets.get(name)
         if hook is None:
             return _error("webhook %s is not usable (see problems)" % name)
-        why = self.webhooks.enqueue(hook, "Mesh Bridge test", "event", event="test")
+        why = self.webhooks.enqueue(hook, "Mesh Bridge test", "event", event="test",
+                                    embed=look.test_embed())
         if why is not None:
             self._count(name, "event", "dropped")
             return _error(why)
