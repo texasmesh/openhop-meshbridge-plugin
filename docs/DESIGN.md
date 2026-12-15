@@ -132,3 +132,57 @@ Accepted as inherent:
 - the token has no scope;
 - third parties retain relayed text;
 - an admin can point a generic webhook at an internal host.
+
+## Contracts (1.0)
+
+meshkit 0.1.0 is vendored at `meshbridge/_vendor/meshkit` (import as `from ._vendor.meshkit import ...`).
+Its API: openhop-meshkit/README.md. Token handling follows Mesh Lens exactly, and its
+service and token code is the reference: /Users/zfouts/Development/openhop-meshlens-plugin/meshlens/service.py.
+
+**config.json** (no secrets, ever)
+```json
+{"schema_version": 1, "openhop_url": "http://127.0.0.1:8000", "poll_seconds": 15,
+ "event_target": null,
+ "events": {"new_node": false, "silence": false, "collision": false},
+ "silence_hours": 6, "watchlist": [],
+ "relay": {"channels": [], "nobridge_marker": "#nobridge", "blocked_senders": [], "relay_links": false},
+ "mqtt": {"enabled": false, "host": "", "port": 8883, "tls": true, "username": "", "ca_file": "",
+          "base_topic": "meshbridge", "discovery_prefix": "homeassistant", "sensors_every_s": 60}}
+```
+- `poll_seconds` 10-120; `silence_hours` 1-168.
+- `watchlist`: up to 50 pubkeys (64 hex).
+- `relay.channels`: up to 20 `{"channel": "#name", "target": "<webhook name>"}`. The channel matches `^#[A-Za-z0-9_-]{1,31}$`, and the target names a configured webhook.
+- `event_target`: the name of the webhook events go to, or null.
+- `blocked_senders`: up to 200, compared case-insensitively.
+- `mqtt.port` 1-65535; `mqtt.ca_file` is a path or "".
+- Plain MQTT (`tls: false`) is allowed only to loopback, RFC1918/ULA or `.local` hosts; otherwise it's a problem and MQTT is disabled.
+
+**`<data>/secrets.json`** (0600, set only by `_cmd`)
+`{"webhooks": {"<name>": {"url", "format"}}, "mqtt_password": "..."|null}`.
+
+**`_cmd` actions**
+
+| action | args | result |
+|---|---|---|
+| `connect` / `disconnect` / `refresh` | as Mesh Lens | as Mesh Lens |
+| `set_webhook` | `name` (1-32, `[A-Za-z0-9 _-]`), `url`, `format` ∈ discord/slack/generic | `{"name", "host", "last4"}` (B6 check) |
+| `delete_webhook` | `name` | `{"deleted": true}` (refused while relay or event_target uses it) |
+| `test_webhook` | `name` | `{"queued": true}` (an event-budget post saying "Mesh Bridge test") |
+| `set_mqtt_password` / `clear_mqtt_password` | `password` (1-200) / none | `{"set": true}` / `{"cleared": true}` |
+| `test_mqtt` | none | `{"connected": bool, "error": str|null}` |
+
+**runtime.json**
+```json
+{"version": "", "updated_at": 0, "problems": [], "manager": {},
+ "connection": {"state": "disconnected", "token_id": null, "error": null, "last_poll": null,
+                "next_poll": null, "token_in_config": false, "secret_in_config": false},
+ "webhooks": [{"name", "host", "format", "last4", "relay": {"sent": 0, "dropped": 0},
+               "event": {"sent": 0, "dropped": 0}, "last_ok": null, "last_error": null, "last_error_at": null}],
+ "relay": {"channels": [{"channel", "target", "relayed": 0, "skipped_optout": 0, "skipped_blocked": 0,
+                         "skipped_rate": 0, "last_at": null}], "gap": false},
+ "events": {"pending_new": 0, "last_batch_at": null,
+            "silent": [{"pubkey", "name", "last_seen"}], "collisions_known": 0},
+ "mqtt": {"state": "off|connecting|connected|error", "error": null, "last_publish": null},
+ "mailbox": {"processed": [], "results": {}}}
+```
+Mailbox results are capped by size and age, as in Mesh Lens.
