@@ -185,7 +185,7 @@
   ],
   "acknowledgements": [
     {
-      "text": "The MeshCore protocol (MIT), whose hashtag channels Mesh Bridge decrypts (through openhop-core) and whose adverts it reads.",
+      "text": "The MeshCore protocol (MIT), whose hashtag channels and Public channel Mesh Bridge decrypts (through openhop-core) and whose adverts it reads.",
       "url": "https://github.com/meshcore-dev/MeshCore"
     },
     {

@@ -45,6 +45,13 @@ async function addChannel(ev) {
   if (!msg && cfg && cfg.relay.channels.length >= LIMITS.channels) msg = 'Mesh Bridge relays at most ' + LIMITS.channels + ' channels. Remove one first.';
   if (!fieldError(fCh, msg)) { els.chName.focus(); return; }
   if (!fieldError(fChT, target ? '' : 'Choose the webhook to post to.')) { els.chTarget.focus(); return; }
+  // #public is a hashtag channel, not Public: say so once; Add again with the same text goes ahead.
+  if (v.toLowerCase() === '#public' && els.chName.dataset.publicHint !== v) {
+    els.chName.dataset.publicHint = v;
+    fieldError(fCh, 'That’s the hashtag channel ' + v + ', not the Public channel. To relay Public, type Public. To relay ' + v + ' anyway, select Add channel again.');
+    els.chName.focus(); return;
+  }
+  delete els.chName.dataset.publicHint;
   if (await editChannels((list) => list.concat([{ channel: v, target }]), 'Relaying ' + v + ' to “' + target + '”. ' + (v === 'Public' ? PUBLIC_WARN : 'Tell people on ' + v + ' that it’s bridged.'))) els.chName.value = '';
 }
 function channelRow(c, stats) {

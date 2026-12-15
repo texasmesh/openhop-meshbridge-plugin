@@ -79,8 +79,8 @@ project, under its license.
 ## Acknowledgements
 
 - The [MeshCore](https://github.com/meshcore-dev/MeshCore) protocol (MIT),
-  whose hashtag channels Mesh Bridge decrypts (through openhop-core) and whose
-  adverts it reads.
+  whose hashtag channels and Public channel Mesh Bridge decrypts (through
+  openhop-core) and whose adverts it reads.
 - [openHop Repeater](https://github.com/openhop-dev), whose API Mesh Bridge
   reads. Mesh Bridge is one of its plugins.
 - [OpenBot](https://github.com/zfouts/openhop-openbot-plugin), whose channel

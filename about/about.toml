@@ -100,7 +100,7 @@ url = "https://github.com/zfouts/openhop-meshbridge-plugin/blob/main/ui/icon.png
 notes = "ui/icon.png. Generated programmatically for this project (a stdlib PNG script); no third-party assets. Part of this project, under its license."
 
 [[acknowledgements]]
-text = "The MeshCore protocol (MIT), whose hashtag channels Mesh Bridge decrypts (through openhop-core) and whose adverts it reads."
+text = "The MeshCore protocol (MIT), whose hashtag channels and Public channel Mesh Bridge decrypts (through openhop-core) and whose adverts it reads."
 url = "https://github.com/meshcore-dev/MeshCore"
 
 [[acknowledgements]]

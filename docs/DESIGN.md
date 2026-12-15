@@ -25,7 +25,7 @@ transmits. Plugin id `meshbridge`, repo `zfouts/openhop-meshbridge-plugin`, made
 - `GET /api/filtered_packets?type=5&start_timestamp=<last seen>&limit=1000`: group-text
   packets (payload type 5) with `payload` hex, `packet_hash`, `timestamp`, `is_duplicate`,
   path fields. Polled every 15 s. Deduplicated by `packet_hash`. Decrypted with
-  `key = sha256("#name")[:16]` (MeshCore hashtag channels) via meshkit, which uses
+  `key = sha256("#name")[:16]` (MeshCore hashtag channels; Public uses MeshCore's fixed key, B20) via meshkit, which uses
   openhop-core's `CryptoUtils.mac_then_decrypt`.
 - No WebSocket: openHop's /ws/packets takes the token in a URL query parameter.
 
@@ -126,7 +126,7 @@ Mesh Lens R2-R12 apply to the token, which has its own file and the name
 - **B23** The README and page tell the operator to announce the bridge on each relayed channel, and say the plugin can't recall what reaches Discord or Slack.
 
 Accepted as inherent:
-- hashtag channels are readable by name;
+- hashtag channels are readable by name, and Public by anyone (its key is published);
 - senders can't be authenticated;
 - same-user plugins can read secrets and the token;
 - the token has no scope;
@@ -151,7 +151,7 @@ service and token code is the reference: /Users/zfouts/Development/openhop-meshl
 ```
 - `poll_seconds` 10-120; `silence_hours` 1-168.
 - `watchlist`: up to 50 pubkeys (64 hex).
-- `relay.channels`: up to 20 `{"channel": "#name", "target": "<webhook name>"}`. The channel matches `^#[A-Za-z0-9_-]{1,31}$`, and the target names a configured webhook.
+- `relay.channels`: up to 20 `{"channel": "#name", "target": "<webhook name>"}`. The channel matches `^#[A-Za-z0-9_-]{1,31}$` or is exactly `Public` (B20, MeshCore's fixed key), and the target names a configured webhook.
 - `event_target`: the name of the webhook events go to, or null.
 - `blocked_senders`: up to 200, compared case-insensitively.
 - `mqtt.port` 1-65535; `mqtt.ca_file` is a path or "".
