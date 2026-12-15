@@ -32,7 +32,6 @@ async function editChannels(fn, okText) {
 }
 const chMsg = (v) => (CHANNEL_RE.test(v) ? '' : !v || v === '#' ? 'Enter a hashtag channel, such as #mesh, or Public.'
   : 'A hashtag channel is # followed by 1 to 31 letters, digits, _ or -. For the Public channel, type Public.');
-const PUBLIC_WARN = 'Public is every node’s default channel: nobody on it chose to be bridged, and you can’t tell them all. Relay it only if your community has agreed.';
 async function addChannel(ev) {
   ev.preventDefault();
   let v = els.chName.value.trim();
@@ -52,7 +51,7 @@ async function addChannel(ev) {
     els.chName.focus(); return;
   }
   delete els.chName.dataset.publicHint;
-  if (await editChannels((list) => list.concat([{ channel: v, target }]), 'Relaying ' + v + ' to “' + target + '”. ' + (v === 'Public' ? PUBLIC_WARN : 'Tell people on ' + v + ' that it’s bridged.'))) els.chName.value = '';
+  if (await editChannels((list) => list.concat([{ channel: v, target }]), 'Relaying ' + v + ' to “' + target + '”.')) els.chName.value = '';
 }
 function channelRow(c, stats) {
   const sel = h('select', { 'data-fk': 'tgt:' + c.channel, disabled: relayBusy, on: { change: (e) => {
@@ -73,7 +72,6 @@ function channelRow(c, stats) {
       h('li', null, h('span', { class: 'count-v', text: fmtN(st.blocked) }), ' blocked sender'),
       h('li', null, h('span', { class: 'count-v', text: fmtN(st.rate) }), ' over rate limit')),
     h('p', { class: 'small muted', text: st.last_at ? 'Last relayed ' + ago(st.last_at) + ' (' + when(st.last_at) + ')' : 'Nothing relayed yet' }),
-    c.channel === 'Public' && note('warn', null, PUBLIC_WARN),
     missing && note('warn', null, 'The webhook “' + c.target + '” doesn’t exist any more, so nothing from ' + c.channel + ' is posted. Choose another one.'),
     relayConfirm === c.channel ? confirmRow('Stop relaying ' + c.channel + '? Messages already posted stay where they are.', 'Stop relaying',
       () => { relayConfirm = null; editChannels((list) => list.filter((x) => x.channel !== c.channel), 'Stopped relaying ' + c.channel + '.'); },
@@ -84,7 +82,7 @@ function drawRelay(force) {
   if (!els.chList) return;
   const r = relayRt(), list = cfg ? cfg.relay.channels : null, hooks = webhooks();
   if (!changed('relay', [r, list, hooks, relayBusy, relayMsg, relayConfirm, cfgState, minute()]) && !force) return;
-  els.notice.textContent = 'Tell people on each channel that it’s relayed to ' + relayServices() + '. Messages that reach Discord or Slack can’t be recalled by this plugin. Anyone can post as any name.';
+  els.notice.textContent = 'Messages posted to ' + relayServices() + ' can’t be recalled by this plugin. Sender names aren’t verified: anyone on the mesh can post as any name.';
   if (!list) rebuildKeep(els.chList, h('p', { class: 'muted', text: cfgState === 'error' ? 'Settings couldn’t be loaded.' : 'Loading…' }));
   else if (!list.length) rebuildKeep(els.chList, h('p', { class: 'state-line' }, badge('', 'Off'), ' No channels are relayed. Add one below to start.'));
   else rebuildKeep(els.chList, h('p', { class: 'state-line' }, badge('ok', 'On'), ' Relaying ' + plural(list.length, 'channel', 'channels') + '.'),
@@ -137,7 +135,7 @@ async function saveRelayForm(ev) {
 let fCh, fChT, fMarker, fBlocked;
 function buildRelay() {
   const mark = () => { relayDirty = true; };
-  els.notice = h('p', { class: 'small' });
+  els.notice = h('p', { class: 'small muted' });
   els.chList = h('div');
   els.chOut = h('p', { class: 'result', role: 'status', tabindex: -1 });
   els.chName = h('input', { type: 'text', maxlength: 32, autocomplete: 'off', spellcheck: 'false', autocapitalize: 'off', placeholder: '#mesh' });
@@ -152,7 +150,7 @@ function buildRelay() {
   els.marker = h('input', { type: 'text', maxlength: 32, autocomplete: 'off', spellcheck: 'false', on: { input: mark } });
   els.blocked = h('textarea', { rows: 4, spellcheck: 'false', on: { input: mark } });
   els.links = h('input', { type: 'checkbox', on: { change: mark } });
-  fMarker = field('f-marker', 'Opt-out marker', els.marker, 'A message containing this is never relayed. Tell people on the channel about it.');
+  fMarker = field('f-marker', 'Opt-out marker', els.marker, 'A message containing this is never relayed.');
   fBlocked = field('f-blocked', 'Blocked senders', els.blocked, 'One name per line, as typed on the mesh; case doesn’t matter. Up to ' + LIMITS.blocked + '. Names aren’t verified, so this stops casual noise, not someone determined.');
   els.relaySave = h('button', { type: 'submit', class: 'primary', text: 'Save filters' });
   els.relaySaveOut = h('p', { class: 'result', role: 'status' });
@@ -162,7 +160,7 @@ function buildRelay() {
 
   tabPanels.relay.append(
     panel('relay', 'Channel relay', 'Posts messages from the hashtag channels you choose, and Public if you add it, as “[#channel] sender: text”. Nothing else is sent: no signal, path, position or key. Private channels and direct messages are never relayed.',
-      h('div', { class: 'note warn notice' }, h('strong', { text: 'Before you relay a channel' }), els.notice),
+      els.notice,
       h('div', { class: 'gap-top' }, els.chList), els.chOut,
       h('h3', { class: 'sub-title', text: 'Add a channel' }), els.chForm, els.chNoHooks),
     panel('filters', 'Filters and links', 'Saved to Mesh Bridge’s settings; other settings are left alone.', form));

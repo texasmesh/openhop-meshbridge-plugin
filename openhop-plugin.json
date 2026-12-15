@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "meshbridge",
   "name": "Mesh Bridge",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Relays opted-in hashtag-channel (and optionally Public) messages and mesh events (new nodes, silent repeaters, hop-hash collisions) to Discord, Slack or webhooks, and publishes repeater sensors to Home Assistant over MQTT. Receive-only.",
   "runtime": {
     "type": "python",

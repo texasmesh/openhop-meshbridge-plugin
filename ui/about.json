@@ -2,7 +2,7 @@
   "schema": 1,
   "name": "Mesh Bridge",
   "id": "meshbridge",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "repository": "zfouts/openhop-meshbridge-plugin",
   "summary": "Mesh Bridge relays the hashtag channels you opt in (and Public, if you add it), and mesh events (new nodes, silent repeaters, hop-hash collisions), from an openHop repeater to Discord, Slack or any JSON webhook, and publishes repeater sensors to Home Assistant over MQTT. It reads openHop's own API on this repeater and never transmits on the mesh.",
   "copyright": "Copyright (c) 2026 openhop-meshbridge-plugin contributors",
@@ -105,12 +105,12 @@
       "notes": "Foreign Function Interface for Python calling C code."
     },
     {
-      "name": "Mesh Bridge icon",
+      "name": "Mesh Bridge logo",
       "version": "",
       "license": "MIT",
-      "url": "https://github.com/zfouts/openhop-meshbridge-plugin/blob/main/ui/icon.png",
+      "url": "https://github.com/zfouts/openhop-meshbridge-plugin/blob/main/docs/logo.png",
       "kind": "artwork",
-      "notes": "ui/icon.png. Generated programmatically for this project (a stdlib PNG script); no third-party assets. Part of this project, under its license."
+      "notes": "ui/icon.png and docs/logo.png. Provided by the project owner; part of this project, under its license."
     },
     {
       "name": "meshkit",
@@ -205,6 +205,6 @@
   "sbom": {
     "format": "CycloneDX 1.5",
     "components": 10,
-    "url": "https://github.com/zfouts/openhop-meshbridge-plugin/releases/download/v1.3.0/sbom.cdx.json"
+    "url": "https://github.com/zfouts/openhop-meshbridge-plugin/releases/download/v1.3.1/sbom.cdx.json"
   }
 }
