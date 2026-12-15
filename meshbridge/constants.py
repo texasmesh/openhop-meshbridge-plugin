@@ -72,6 +72,7 @@ WEBHOOK_QUEUE_MAX = 100
 ADVERTS_EVERY_S = 120.0
 ADVERTS_HOURS = 720                                       # 30 days: the collision window
 BATCH_EVERY_S, BATCH_MAX = 300.0, 20
+assert BATCH_MAX <= 25  # one Discord embed field per item (look.event_embed); 25 is Discord's cap
 PENDING_NEW_MAX = 1000                                    # held; beyond, only counted
 EVENTS_STATE_FILE = "events_state.json"
 WATCH_HEARD_S = 3600.0                                    # "heard in the last hour"

@@ -204,26 +204,36 @@ def _discord_md(text: str, limit: int) -> str:
     return _escape_capped(joined, _DISCORD_ESCAPES, limit)
 
 
-def discord_embed(embed: Mapping[str, Any]) -> Dict[str, Any]:
+_INVISIBLE = " \u200b\ufeff"  # what Discord would show as nothing
+
+
+def discord_embed(embed: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
     """A checked embed (see build_payload) as a Discord embed object.
 
     Title, description and field names and values render markdown on Discord, so they are
     escaped; author and footer are plain text there, so they are only cleaned (an escape
     would show as a backslash). Never a url, image, thumbnail or icon: nothing that makes
     Discord fetch an address. Strings are cut to Discord's limits (the footer to 1024), and
-    fields that would take the whole embed past 6000 characters are left out.
+    fields that would take the whole embed past 6000 characters are left out (silently: a
+    caller that counts items should keep within the limit). A part that is empty once
+    cleaned is left out; None when nothing visible is left (build_payload then sends plain
+    content instead, which Discord accepts).
     """
     e = _check_embed(embed)
     assert e is not None
     out: Dict[str, Any] = {}
     if "title" in e:
-        out["title"] = _discord_md(e["title"].replace("\n", " "), EMBED_TITLE_MAX)
+        title = _discord_md(e["title"].replace("\n", " "), EMBED_TITLE_MAX)
+        if title.strip(_INVISIBLE):
+            out["title"] = title
     if "author" in e:
         name = clean_name(e["author"], EMBED_AUTHOR_MAX)
         if name:
             out["author"] = {"name": name}
     if "description" in e:
-        out["description"] = _discord_md(e["description"], EMBED_DESCRIPTION_MAX)
+        description = _discord_md(e["description"], EMBED_DESCRIPTION_MAX)
+        if description.strip(_INVISIBLE + "\n"):
+            out["description"] = description
     if "color" in e:
         out["color"] = e["color"]
     if "footer" in e:
@@ -235,14 +245,18 @@ def discord_embed(embed: Mapping[str, Any]) -> Dict[str, Any]:
     # <= 256 + 4096 + 256 + 1024: only fields can take the embed past 6000.
     fields = []
     for f in e.get("fields", []):
-        name = _discord_md(f["name"].replace("\n", " "), EMBED_FIELD_NAME_MAX) or "\u200b"
-        value = _discord_md(f["value"], EMBED_FIELD_VALUE_MAX) or "\u200b"
+        name = _discord_md(f["name"].replace("\n", " "), EMBED_FIELD_NAME_MAX)
+        value = _discord_md(f["value"], EMBED_FIELD_VALUE_MAX)
+        name = name if name.strip(_INVISIBLE) else "\u200b"
+        value = value if value.strip(_INVISIBLE + "\n") else "\u200b"
         if used + len(name) + len(value) > EMBED_TOTAL_MAX:
             break
         used += len(name) + len(value)
         fields.append({"name": name, "value": value, "inline": f["inline"]})
     if fields:
         out["fields"] = fields
+    if not any(k in out for k in ("title", "description", "fields")):
+        return None
     return out
 
 
@@ -266,8 +280,9 @@ def build_payload(fmt: str, text: str, event: str, *, username: Optional[str] = 
     least one of title, description or fields. Any of it may be hostile. With an embed,
     discord gets ``{"embeds": [<discord_embed>], "allowed_mentions": {"parse": []}}`` and no
     ``content``: mesh text is never in content, so Discord makes no link previews from it,
-    and SUPPRESS_EMBEDS is not sent (it would hide the embed itself). ``text`` is still
-    required: it is what slack and generic get.
+    and SUPPRESS_EMBEDS is not sent (it would hide the embed itself). An embed with nothing
+    visible left after cleaning falls back to the plain ``content`` payload. ``text`` is
+    still required: it is what slack and generic get, and that fallback.
     """
     if fmt not in FORMATS:
         raise ValueError("unknown webhook format")
@@ -281,8 +296,9 @@ def build_payload(fmt: str, text: str, event: str, *, username: Optional[str] = 
         if not name:
             raise ValueError("bad username")
     body: Dict[str, Any]
-    if fmt == "discord" and checked_embed is not None:
-        body = {"embeds": [discord_embed(checked_embed)], "allowed_mentions": {"parse": []}}
+    rich = discord_embed(checked_embed) if fmt == "discord" and checked_embed else None
+    if rich is not None:
+        body = {"embeds": [rich], "allowed_mentions": {"parse": []}}
         if name:
             body["username"] = name
     elif fmt == "discord":
