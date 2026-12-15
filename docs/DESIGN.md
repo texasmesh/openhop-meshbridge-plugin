@@ -117,12 +117,12 @@ Mesh Lens R2-R12 apply to the token, which has its own file and the name
 **Packets:**
 - **B19** The token allowlist adds `/api/filtered_packets` with `type=5` always set, `limit=200`, and float `start_timestamp`/`end_timestamp`.
   - It uses meshkit's `iter_group_text`: pages backwards, ≤ 5 pages per poll, the cursor set to the newest timestamp fully covered, and a "gap" problem if the paging is cut short.
-  - Only `payload`, `packet_hash`, `timestamp` and `is_duplicate` are held in memory. No text is stored.
+  - Only `payload`, `packet_hash`, `timestamp` and `is_duplicate` are held in memory, plus `hops` (since 1.3.0): the length of `original_path` for flood-routed copies (`route` 0 or 1; none is 0, other routes or a malformed path are unknown). The path itself is dropped as the row arrives. No text is stored.
 
 **People being relayed:**
 - **B20** Relay is off by default. Each hashtag channel is opted in by name, and so is Public (the exact name `Public`, using MeshCore's fixed published key; added in 1.1.0, off unless added, with a stronger warning on the page because its members never opted in). There's no raw-key field, so private channels are never relayed, and DMs are never fetched.
 - **B21** Messages containing `#nobridge` (configurable) are skipped, and there's an operator blocklist of sender names.
-- **B22** Only `[#channel] sender: text` is relayed: no SNR, path, location or pubkey.
+- **B22** Only `[#channel] sender: text` is relayed, plus the hop count (since 1.3.0: the Discord footer and a generic `hops` field; the plain line is unchanged). No SNR, path or repeater hashes, location or pubkey. Accepted: "direct" and small counts hint where a sender is (in range of this repeater); the README says so.
 - **B23** The README and page tell the operator to announce the bridge on each relayed channel, and say the plugin can't recall what reaches Discord or Slack.
 
 Accepted as inherent:

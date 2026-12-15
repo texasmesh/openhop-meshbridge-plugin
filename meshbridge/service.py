@@ -392,7 +392,8 @@ class Service:
             return False
         why = self.webhooks.enqueue(hook, text, "relay", event="relay", fields=fields,
                                     embed=look.relay_embed(channel, fields["sender"],
-                                                           fields["message"]))
+                                                           fields["message"],
+                                                           fields.get("hops")))
         if why is not None:
             self._count(target, "relay", "dropped")
         return why is None
@@ -839,7 +840,7 @@ def _client(url: str, token: str) -> OpenHopClient:
 
 def _fetch(url: str, token: str, plan: dict[str, Any]) -> dict[str, Any]:
     """In a thread. Everything the plan asks for, fetched before anything is processed, so
-    a failed poll changes nothing. Rows are cut to the four fields the relay uses (B19)."""
+    a failed poll changes nothing. Rows are cut to the fields the relay uses (B19)."""
     client = _client(url, token)
     out: dict[str, Any] = {"rows": [], "gap": False, "adverts": [], "stats": None}
     if plan["packets"]:

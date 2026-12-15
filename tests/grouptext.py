@@ -50,16 +50,21 @@ def raw(channel: str, body: bytes, ts: int, flags: int = 0) -> bytes:
 _N = [0]
 
 
+_DEFAULT = object()
+
+
 def row(payload: bytes, timestamp: float, *, is_duplicate: int = 0,
-        packet_hash: str | None = None) -> dict:
+        packet_hash: str | None = None, route: int = 1, original_path=_DEFAULT) -> dict:
     """An openHop packets row (as /api/filtered_packets returns it), with path and radio
     fields the relay must never pass on."""
     _N[0] += 1
-    return {"id": _N[0], "timestamp": timestamp, "type": 5, "route": 1,
+    if original_path is _DEFAULT:
+        original_path = '["AA", "BB"]'  # openHop's API sends the JSON text, not a list
+    return {"id": _N[0], "timestamp": timestamp, "type": 5, "route": route,
             "length": len(payload), "rssi": -97, "snr": 6.25, "score": 0.9,
             "transmitted": 1, "is_duplicate": is_duplicate, "drop_reason": None,
             "src_hash": "ab", "dst_hash": None, "path_hash": "cd",
             "payload": payload.hex(), "payload_length": len(payload),
             "packet_hash": packet_hash or hashlib.sha256(payload + bytes([_N[0] % 256])
                                                          ).hexdigest()[:16].upper(),
-            "original_path": ["aa", "bb"], "forwarded_path": None}
+            "original_path": original_path, "forwarded_path": None}

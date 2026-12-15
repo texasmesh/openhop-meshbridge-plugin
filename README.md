@@ -50,11 +50,11 @@ Add webhooks on the **Webhooks** tab, then point the relay and the events at the
 |---|---|---|
 | Discord | `https://discord.com/api/webhooks/...` (or `discordapp.com`) | A rich embed and no `content` (see **How it looks on Discord** below). Markdown is escaped wherever Discord renders it, and every part is cut to Discord's limits. `allowed_mentions` is set to parse nothing, so `@everyone` and role pings do nothing. The embed never carries a URL, image or icon, and mesh text is never in `content`, so Discord makes no link previews. The username is always "Mesh Bridge", never taken from mesh data |
 | Slack | `https://hooks.slack.com/...` | `text` with `&`, `<` and `>` escaped; link and media unfurling off |
-| Generic | any `https` address, with no user, password or fragment | JSON with `text`, `event` and `source` (`Mesh Bridge`); a zero-width joiner after every `@` in `text`. Relayed messages also carry the raw fields `channel`, `sender` and `message` |
+| Generic | any `https` address, with no user, password or fragment | JSON with `text`, `event` and `source` (`Mesh Bridge`); a zero-width joiner after every `@` in `text`. Relayed messages also carry the raw fields `channel`, `sender`, `message` and `hops` |
 
 **How it looks on Discord.** Each post is an embed with a coloured bar. (`meshbridge/look.py`)
 
-- **Relayed message:** the sender's name on top, the message as the body, and `📡 #channel · Mesh Bridge` in the footer. Each channel keeps its own colour, so you can tell channels apart at a glance; Public is always blurple.
+- **Relayed message:** the sender's name on top, the message as the body, and `📡 #channel · 3 hops · Mesh Bridge` in the footer. Each channel keeps its own colour, so you can tell channels apart at a glance; Public is always blurple.
 - **New nodes:** a green card titled `🆕 New nodes heard (N)`, with one tile per node (name, type and key prefix), three to a row.
 - **Hop-hash collisions:** an orange card titled `⚠️ New hop-hash collisions (N)`, one entry per prefix with its members.
 - **Silent repeater:** a red card titled `🔇 Repeater gone quiet`, with the node's name, key prefix and how long it has been quiet.
@@ -74,7 +74,7 @@ The address must match its format; the page refuses a Discord address that isn't
 
 The relay reads group-text packets that your repeater has heard, decrypts those on the channels you chose (hashtag channels, and Public if you added it), and posts them to a webhook. The relay is **off** until you add a channel on the **Channel relay** tab, and you can add up to 20, each sent to a webhook you name. A relay you switch on starts from now, not from old messages.
 
-**What is relayed.** Exactly one line per message, `[#channel] sender: text`, and nothing else: no signal strength, path, location or public key. The sender is the name typed in the message, cleaned and cut to 32 characters. The text has line breaks and control characters removed, whitespace collapsed, and is cut to 400 characters. (`Relay._one` in `meshbridge/relay.py`)
+**What is relayed.** Exactly one line per message, `[#channel] sender: text`, plus how many hops the message took to reach your repeater, and nothing else: no signal strength, path, repeater names or hashes, location or public key. The hop count is the length of the path openHop recorded for the first copy heard ("direct" when it came straight from the sender, which tells readers the sender was within radio range of your repeater; small counts likewise hint where someone is), shown in the Discord footer and sent as `hops` to a generic webhook (null when unknown, for example on a direct-routed copy). Slack gets the line alone. The sender is the name typed in the message, cleaned and cut to 32 characters. The text has line breaks and control characters removed, whitespace collapsed, and is cut to 400 characters. (`Relay._one` in `meshbridge/relay.py`)
 
 **What is never relayed.**
 
