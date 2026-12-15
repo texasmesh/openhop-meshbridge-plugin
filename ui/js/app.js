@@ -300,7 +300,7 @@ async function runSecretCmd(action, args, ms = CMD_WAIT_MS) {
 }
 
 // ---------------------------------------------------------------- tabs
-const TABS = [['connection', 'Connection'], ['webhooks', 'Webhooks'], ['relay', 'Channel relay'], ['events', 'Events'], ['mqtt', 'Home Assistant']];
+const TABS = [['connection', 'Connection'], ['webhooks', 'Webhooks'], ['relay', 'Channel relay'], ['events', 'Events'], ['mqtt', 'Home Assistant'], ['about', 'About']];
 let tab = 'connection';
 const tabBtns = {}, tabPanels = {};
 function buildTabs() {
@@ -623,7 +623,7 @@ function boot() {
   els.banners = h('div', { class: 'banners' });
   view.append(buildTabs(), els.banners, ...TABS.map(([id]) => tabPanels[id]));
   buildConnection(); buildWebhooks(); buildRelay(); buildEvents(); buildMqtt();
-  Object.assign(drawers, { webhooks: drawWebhooks, relay: drawRelay, events: drawEvents, mqtt: drawMqtt });
+  Object.assign(drawers, { webhooks: drawWebhooks, relay: drawRelay, events: drawEvents, mqtt: drawMqtt, about: () => renderAbout(tabPanels.about) });
   const fromHash = () => { const w = location.hash.slice(1); return TABS.some((t) => t[0] === w) ? w : null; };
   window.addEventListener('hashchange', () => { const w = fromHash(); if (w && w !== tab) setTab(w, false); });
   setTab(fromHash() || 'connection', false);

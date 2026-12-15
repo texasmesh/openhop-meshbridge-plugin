@@ -150,3 +150,4 @@ Mesh Bridge is built from [openhop-plugin-starter](https://github.com/zfouts/ope
 ## License
 
 MIT. See [LICENSE](LICENSE).
+Licenses and attribution, outside services and what leaves the repeater: [docs/ATTRIBUTION.md](docs/ATTRIBUTION.md).
