@@ -61,7 +61,7 @@ when = "Every 30 seconds"
 
 [[egress]]
 to = "The webhook a channel relays to (Discord, Slack or your own)"
-what = "POST of one line per message: [#channel] sender: text (text up to 400 characters, links defanged unless Relay links is on). Discord gets the same three parts as an embed (sender, text, channel, plus a colour) under the name Mesh Bridge, with no URL, image or icon; a generic webhook gets JSON with text, event, source (Mesh Bridge), channel, sender and message. No position, signal, path or pubkey. User-Agent meshkit/<version>."
+what = "POST of one line per message: [#channel] sender: text (text up to 400 characters, links defanged unless Relay links is on). Discord gets the same three parts as an embed (sender, text, channel, plus a colour and the hop count) under the name Mesh Bridge, with no URL, image or icon; a generic webhook gets JSON with text, event, source (Mesh Bridge), channel, sender, message and hops. The hop count is a number only: no position, signal, path or pubkey. User-Agent meshkit/<version>."
 when = "For channels you opt in only. Skipped: messages containing the opt-out marker (#nobridge by default), blocked senders, and over 5 per sender in 10 minutes. At most 30 an hour per webhook."
 
 [[egress]]

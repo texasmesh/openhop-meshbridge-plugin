@@ -6,8 +6,8 @@ names) is still hostile; meshkit cleans it, escapes Discord markdown where Disco
 it, and never sends a URL, image or icon. Slack and generic webhooks ignore the embed and
 get the plain line, so their payloads are unchanged (B3, B4).
 
-Nothing is added that the plain line doesn't already say (B22): a relay embed holds the
-channel, the sender and the text, and nothing else.
+A relay embed holds the channel, the sender, the text and the hop count, and nothing else
+(B22): never the path, signal, position or key.
 """
 
 from __future__ import annotations
@@ -41,11 +41,19 @@ def channel_color(channel: str) -> int:
     return CHANNEL_COLORS[digest[0] % len(CHANNEL_COLORS)]
 
 
-def relay_embed(channel: str, sender: str, text: str) -> dict[str, Any]:
-    """The sender as the author line, the message as the body, the channel in the footer
-    and as the colour bar."""
+def hops_text(hops: int | None) -> str | None:
+    if hops is None:
+        return None
+    return "direct" if hops == 0 else "1 hop" if hops == 1 else "%d hops" % hops
+
+
+def relay_embed(channel: str, sender: str, text: str,
+                hops: int | None = None) -> dict[str, Any]:
+    """The sender as the author line, the message as the body, the channel and how many
+    hops it took (when known) in the footer, and the channel as the colour bar."""
+    parts = ["\U0001F4E1 " + channel, hops_text(hops), SOURCE]
     return {"author": sender, "description": text, "color": channel_color(channel),
-            "footer": "\U0001F4E1 %s · %s" % (channel, SOURCE)}
+            "footer": " · ".join(p for p in parts if p)}
 
 
 def event_embed(kind: str, items: list[dict[str, str]], more: int = 0) -> dict[str, Any]:

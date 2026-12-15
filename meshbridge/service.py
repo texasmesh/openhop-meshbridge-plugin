@@ -392,7 +392,8 @@ class Service:
             return False
         why = self.webhooks.enqueue(hook, text, "relay", event="relay", fields=fields,
                                     embed=look.relay_embed(channel, fields["sender"],
-                                                           fields["message"]))
+                                                           fields["message"],
+                                                           fields.get("hops")))
         if why is not None:
             self._count(target, "relay", "dropped")
         return why is None

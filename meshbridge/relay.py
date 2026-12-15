@@ -10,6 +10,7 @@ nothing about a message is kept but its packet hash (B19) and the sender's rate 
 from __future__ import annotations
 
 import collections
+import json
 import math
 from typing import Any, Callable, Iterable
 
@@ -22,7 +23,11 @@ from .constants import (
 
 PAYLOAD_HEX_MAX = 2 * 256  # a LoRa frame is at most 255 bytes
 PACKET_HASH_MAX = 128
-ROW_KEYS = ("payload", "packet_hash", "timestamp", "is_duplicate")  # B19: all that is kept
+ROW_KEYS = ("payload", "packet_hash", "timestamp", "is_duplicate")  # B19: all that is kept,
+# plus "hops", the length of the path the copy arrived with (the path itself is dropped)
+FLOOD_ROUTES = (0, 1)  # transport flood, flood: the path is the hops taken so far
+HOPS_MAX = 64          # MeshCore's longest path
+PATH_JSON_MAX = 64 * 9 + 2  # 64 quoted 3-byte hashes and separators
 
 # (channel name, target name, text, fields) -> True when it was queued.
 Send = Callable[[str, str, str, dict], bool]
@@ -35,8 +40,32 @@ def _counters() -> dict[str, Any]:
 
 def trim_row(row: dict) -> dict:
     """Only what the relay needs (B19): the rest of openHop's row (SNR, path, ...) is
-    dropped as soon as it arrives."""
-    return {k: row.get(k) for k in ROW_KEYS}
+    dropped as soon as it arrives. The path is reduced to its length first."""
+    out = {k: row.get(k) for k in ROW_KEYS}
+    out["hops"] = hop_count(row)
+    return out
+
+
+def hop_count(row: dict) -> int | None:
+    """How many repeaters a flood copy passed through before this one heard it: the length
+    of openHop's ``original_path`` (a JSON list of hash strings, or a list). No path is 0:
+    heard straight from the sender. None when unknown (not flood-routed, or malformed)."""
+    if row.get("route") not in FLOOD_ROUTES or type(row.get("route")) is not int:
+        return None
+    path = row.get("original_path")
+    if path is None:
+        return 0
+    if type(path) is str:
+        if len(path) > PATH_JSON_MAX:
+            return None
+        try:
+            path = json.loads(path)
+        except ValueError:
+            return None
+    if type(path) is not list or len(path) > HOPS_MAX or \
+            not all(type(h) is str for h in path):
+        return None
+    return len(path)
 
 
 class Relay:
@@ -136,11 +165,14 @@ class Relay:
         if not self._allow_sender(key, now):
             counts["skipped_rate"] += 1
             return
-        # 9. B5, B22: the line, and nothing but the channel, the sender and the text.
+        # 9. B5, B22: the line, and nothing but the channel, the sender, the text and the
+        # hop count (never the path).
         if not self.relay_links:
             sender, text = defang_urls(sender), defang_urls(text)
         line = "[%s] %s: %s" % (channel["channel"], sender, text)
-        fields = {"channel": channel["channel"], "sender": sender, "message": text}
+        hops = row.get("hops")
+        fields = {"channel": channel["channel"], "sender": sender, "message": text,
+                  "hops": hops if type(hops) is int and 0 <= hops <= HOPS_MAX else None}
         # 10. Queued on the channel's webhook, "relay" budget.
         if send(channel["channel"], channel["target"], line, fields):
             counts["relayed"] += 1

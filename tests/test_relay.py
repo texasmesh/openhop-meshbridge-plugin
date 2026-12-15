@@ -44,7 +44,7 @@ async def test_a_message_is_relayed_as_channel_sender_text(openhop, openhop_http
     # B4, B22: the line, the raw fields, and nothing else (no SNR, path or pubkey).
     assert [p["json"] for p in receiver.posts] == [{
         "text": "[#bot] alice: hello mesh", "event": "relay", "source": "Mesh Bridge",
-        "channel": "#bot", "sender": "alice", "message": "hello mesh"}]
+        "channel": "#bot", "sender": "alice", "message": "hello mesh", "hops": 2}]
     stats = service.runtime_payload()["relay"]["channels"]
     assert stats == [{"channel": "#bot", "target": "ops", "relayed": 1, "skipped_optout": 0,
                       "skipped_blocked": 0, "skipped_rate": 0, "last_at": NOW}]
@@ -61,7 +61,7 @@ async def test_public_is_relayed_when_opted_in_by_name(openhop, openhop_http, re
     await poll_and_deliver(service)
     assert [p["json"] for p in receiver.posts] == [{
         "text": "[Public] alice: hello public", "event": "relay", "source": "Mesh Bridge",
-        "channel": "Public", "sender": "alice", "message": "hello public"}]
+        "channel": "Public", "sender": "alice", "message": "hello public", "hops": 2}]
 
 
 def test_public_key_is_meshcores():
@@ -200,7 +200,7 @@ async def test_b2_discord_payload(openhop, openhop_http, receiver):
             "description": r"@everyone \*\*bold\*\* \[x\]\(https\[:\]//evil\) \# h "
                            r"\> q \`c\` \|\|s\|\| \-",
             "color": look.channel_color("#bot"),
-            "footer": {"text": "\U0001F4E1 #bot \u00B7 Mesh Bridge"}}],
+            "footer": {"text": "\U0001F4E1 #bot \u00B7 2 hops \u00B7 Mesh Bridge"}}],
         "allowed_mentions": {"parse": []}, "username": "Mesh Bridge"}
 
 
@@ -211,7 +211,7 @@ async def test_public_has_its_own_colour_on_discord(openhop, openhop_http, recei
     await poll_and_deliver(service)
     (embed,) = receiver.posts[0]["json"]["embeds"]
     assert embed["color"] == look.PUBLIC_COLOR
-    assert embed["footer"] == {"text": "\U0001F4E1 Public \u00B7 Mesh Bridge"}
+    assert embed["footer"] == {"text": "\U0001F4E1 Public \u00B7 2 hops \u00B7 Mesh Bridge"}
 
 
 async def test_b3_slack_payload(openhop, openhop_http, receiver):
@@ -287,8 +287,9 @@ async def test_b19_rows_are_cut_to_four_fields(openhop, openhop_http, receiver, 
     service = await relay_service(openhop, openhop_http, receiver)
     openhop_http.packets = [row(built("#bot", "a", "hi", TS), NOW - 1)]
     await service.poll()
-    assert seen and all(set(r) == {"payload", "packet_hash", "timestamp", "is_duplicate"}
+    assert seen and all(set(r) == {"payload", "packet_hash", "timestamp", "is_duplicate", "hops"}
                         for r in seen)
+    assert seen[0]["hops"] == 2  # the path's length; the path itself is gone
 
 
 async def test_a_channel_without_its_webhook_is_a_problem(openhop, openhop_http):
@@ -372,3 +373,49 @@ async def test_a_relay_switched_on_starts_from_now(openhop, openhop_http, receiv
     assert receiver.posts == []
 
 
+
+
+# ---------------------------------------------------------------------- hop count
+
+
+@pytest.mark.parametrize("route, path, hops", [
+    (1, '["AA", "BB", "CC"]', 3),
+    (0, '["30AB"]', 1),                 # transport flood, 2-byte hashes
+    (1, None, 0),                       # heard straight from the sender
+    (1, "[]", 0),
+    (1, ["AA", "BB"], 2),               # a list is accepted too
+    (2, '["AA"]', None),                # direct-routed: the path isn't the hops taken
+    (1, "not json", None),
+    (1, '{"a": 1}', None),
+    (1, "[1, 2]", None),
+    (1, '["AA"]' * 200, None),          # too long to be a path
+    (1, '[' + ", ".join(['"AA"'] * 65) + ']', None),
+])
+def test_hop_count(route, path, hops):
+    from meshbridge.relay import hop_count
+    assert hop_count({"route": route, "original_path": path}) == hops
+
+
+async def test_hops_on_discord_footer_and_generic_field(openhop, openhop_http, receiver):
+    service = await relay_service(openhop, openhop_http, receiver, fmt="discord",
+                                  channels=("#bot",))
+    openhop_http.packets = [
+        row(built("#bot", "a", "one", TS), NOW - 3, original_path=None),
+        row(built("#bot", "b", "two", TS), NOW - 2, original_path='["AA"]'),
+        row(built("#bot", "c", "three", TS), NOW - 1, route=2),
+    ]
+    await poll_and_deliver(service)
+    footers = [p["json"]["embeds"][0]["footer"]["text"] for p in receiver.posts]
+    assert footers == ["\U0001F4E1 #bot \u00B7 direct \u00B7 Mesh Bridge",
+                       "\U0001F4E1 #bot \u00B7 1 hop \u00B7 Mesh Bridge",
+                       "\U0001F4E1 #bot \u00B7 Mesh Bridge"]
+
+
+async def test_generic_gets_hops_and_the_line_is_unchanged(openhop, openhop_http, receiver):
+    service = await relay_service(openhop, openhop_http, receiver)
+    openhop_http.packets = [row(built("#bot", "a", "x", TS), NOW - 2, route=2),
+                            row(built("#bot", "b", "y", TS), NOW - 1,
+                                original_path='["AA", "BB", "CC", "DD"]')]
+    await poll_and_deliver(service)
+    assert [(p["json"]["text"], p["json"]["hops"]) for p in receiver.posts] == [
+        ("[#bot] a: x", None), ("[#bot] b: y", 4)]
