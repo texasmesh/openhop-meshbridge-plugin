@@ -3,7 +3,7 @@
 # the SBOM and meshbridge/_vendor/meshkit/VENDORED.json: don't list them here.
 
 [plugin]
-summary = "Mesh Bridge relays the public hashtag channels you opt in, and mesh events (new nodes, silent repeaters, hop-hash collisions), from an openHop repeater to Discord, Slack or any JSON webhook, and publishes repeater sensors to Home Assistant over MQTT. It reads openHop's own API on this repeater and never transmits on the mesh."
+summary = "Mesh Bridge relays the hashtag channels you opt in (and Public, if you add it), and mesh events (new nodes, silent repeaters, hop-hash collisions), from an openHop repeater to Discord, Slack or any JSON webhook, and publishes repeater sensors to Home Assistant over MQTT. It reads openHop's own API on this repeater and never transmits on the mesh."
 copyright = "Copyright (c) 2026 openhop-meshbridge-plugin contributors"
 license = "MIT"
 

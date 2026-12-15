@@ -16,8 +16,8 @@ from typing import Any, Callable, Iterable
 from ._vendor.meshkit.channels import channel_hash_byte, decrypt_group_text, hashtag_secret
 from ._vendor.meshkit.sanitize import clean_name, defang_urls, relay_text
 from .constants import (
-    CLOCK_SKEW_MAX_S, DEDUPE_MAX, DEDUPE_TTL_S, NAME_MAX, RELAY_TEXT_MAX, SENDER_LIMIT,
-    SENDER_WINDOW_S, SENDERS_TRACKED_MAX,
+    CLOCK_SKEW_MAX_S, DEDUPE_MAX, DEDUPE_TTL_S, NAME_MAX, PUBLIC_CHANNEL, PUBLIC_SECRET,
+    RELAY_TEXT_MAX, SENDER_LIMIT, SENDER_WINDOW_S, SENDERS_TRACKED_MAX,
 )
 
 PAYLOAD_HEX_MAX = 2 * 256  # a LoRa frame is at most 255 bytes
@@ -54,13 +54,13 @@ class Relay:
 
     def configure(self, channels: Iterable[dict[str, str]], *, marker: str,
                   blocked: Iterable[str], relay_links: bool) -> None:
-        """Opted-in channels, each ``{"channel": "#name", "target": "<webhook name>"}``
-        (already validated). A channel kept across a change keeps its counters."""
+        """Opted-in channels, each ``{"channel": "#name" or "Public", "target": "<webhook
+        name>"}`` (already validated). A channel kept across a change keeps its counters."""
         self._channels = []
         counts: dict[str, dict[str, Any]] = {}
         for entry in channels:
             name = entry["channel"]
-            secret = hashtag_secret(name)
+            secret = channel_secret(name)
             self._channels.append({"channel": name, "target": entry["target"],
                                    "secret": secret, "hash": channel_hash_byte(secret)})
             counts[name] = self._counts.get(name) or _counters()
@@ -178,6 +178,11 @@ class Relay:
     @property
     def seen_count(self) -> int:
         return len(self._seen)
+
+
+def channel_secret(name: str) -> bytes:
+    """Public's fixed key, or the key MeshCore derives from a hashtag name (B20)."""
+    return PUBLIC_SECRET if name == PUBLIC_CHANNEL else hashtag_secret(name)
 
 
 def _sender_key(name: Any) -> str:

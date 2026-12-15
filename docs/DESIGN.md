@@ -120,7 +120,7 @@ Mesh Lens R2-R12 apply to the token, which has its own file and the name
   - Only `payload`, `packet_hash`, `timestamp` and `is_duplicate` are held in memory. No text is stored.
 
 **People being relayed:**
-- **B20** Relay is off by default. Each hashtag channel is opted in by name. There's no raw-key field, so private channels and Public are never relayed, and DMs are never fetched.
+- **B20** Relay is off by default. Each hashtag channel is opted in by name, and so is Public (the exact name `Public`, using MeshCore's fixed published key; added in 1.1.0, off unless added, with a stronger warning on the page because its members never opted in). There's no raw-key field, so private channels are never relayed, and DMs are never fetched.
 - **B21** Messages containing `#nobridge` (configurable) are skipped, and there's an operator blocklist of sender names.
 - **B22** Only `[#channel] sender: text` is relayed: no SNR, path, location or pubkey.
 - **B23** The README and page tell the operator to announce the bridge on each relayed channel, and say the plugin can't recall what reaches Discord or Slack.
