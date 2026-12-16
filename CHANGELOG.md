@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.1
+
+Docs only; the plugin itself is unchanged.
+
+- The user guide moved from the README to `docs/USING.md`. `docs/site.json` publishes it, with the licenses and data page, as this plugin's wiki on [openbot.party](https://openbot.party/plugins/meshbridge/), pinned to this release.
+- CI checks `docs/site.json` and the pages it lists (`scripts/check_site_docs.py`).
+
 ## 1.4.0
 
 - **Sortable tables.** Click a column heading to sort by it, and again to reverse; on a phone, use the **Sort by** menu above the table. The order stays while the page refreshes. Mesh Bridge's tables are the ones on the About tab.
