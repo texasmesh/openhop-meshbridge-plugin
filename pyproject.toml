@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "openhop-meshbridge-plugin"
-version = "1.4.1"
+version = "1.4.2"
 description = "Relay opted-in hashtag channels and mesh events from an openHop repeater to Discord, Slack or webhooks, and repeater sensors to Home Assistant"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -19,7 +19,7 @@ dependencies = [
 dev = ["pytest>=8.2.0", "pytest-asyncio>=0.23.0", "ruff>=0.6.0", "build>=1.2"]
 
 [project.urls]
-Homepage = "https://github.com/zfouts/openhop-meshbridge-plugin"
+Homepage = "https://github.com/texasmesh/openhop-meshbridge-plugin"
 
 [project.scripts]
 openhop-meshbridge = "meshbridge.main:main"
@@ -40,7 +40,7 @@ include = ["meshbridge*"]
 
 # Read by scripts/catalogue_entry.py for the openHop plugin catalogue entry.
 [tool.openhop-starter]
-repository = "zfouts/openhop-meshbridge-plugin"
+repository = "texasmesh/openhop-meshbridge-plugin"
 category = "integration"
 tags = ["example", "starter"]
 logo = "ui/icon.png"
