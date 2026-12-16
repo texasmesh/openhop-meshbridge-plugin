@@ -16,8 +16,8 @@ It needs openHop Repeater 1.1.4 or newer, and it needs an openHop API token. Rea
 
 Either:
 
-- Install **Mesh Bridge** from the [openCatalog plugin](https://github.com/zfouts/openhop-opencatalog-plugin), which reads the [zfouts/opencatalog](https://github.com/zfouts/opencatalog) catalogue; or
-- Download `openhop_meshbridge_plugin-<version>-py3-none-any.whl` from the [Releases page](https://github.com/zfouts/openhop-meshbridge-plugin/releases) and upload it with **Install** on the repeater's **Plugins** page.
+- Install **Mesh Bridge** from the [openCatalog plugin](https://github.com/texasmesh/openhop-opencatalog-plugin), which reads the [texasmesh/opencatalog](https://github.com/texasmesh/opencatalog) catalogue; or
+- Download `openhop_meshbridge_plugin-<version>-py3-none-any.whl` from the [Releases page](https://github.com/texasmesh/openhop-meshbridge-plugin/releases) and upload it with **Install** on the repeater's **Plugins** page.
 
 Then enable **Mesh Bridge**, open its page and, on the **Connection** tab, choose **Connect to openHop**. The page has five tabs: Connection, Webhooks, Channel relay, Events and Home Assistant.
 
@@ -39,7 +39,7 @@ pytest
 
 The design and threat-model notes are in [docs/DESIGN.md](docs/DESIGN.md): Revision 1 (B1 to B23) overrides the draft above it, and its Contracts section gives the config, secrets and command shapes. openHop plugin facts are in [docs/GUIDE.md](docs/GUIDE.md), and [docs/CATALOGUE.md](docs/CATALOGUE.md) covers listing a release in a catalogue. Shared code (channel decryption, text cleaning, the webhook sender) is the **meshkit** library, vendored into `meshbridge/_vendor/meshkit`.
 
-Mesh Bridge is built from [openhop-plugin-starter](https://github.com/zfouts/openhop-plugin-starter).
+Mesh Bridge is built from [openhop-plugin-starter](https://github.com/texasmesh/openhop-plugin-starter).
 
 ## License
 

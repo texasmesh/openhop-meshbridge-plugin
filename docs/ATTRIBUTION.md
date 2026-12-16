@@ -56,7 +56,7 @@ vendored in `meshbridge/_vendor/meshkit/` (version and source commit in
 and the webhook sender.
 
 The full list, with versions and licenses, is in the SBOM (`sbom.cdx.json`,
-CycloneDX) attached to each [release](https://github.com/zfouts/openhop-meshbridge-plugin/releases)
+CycloneDX) attached to each [release](https://github.com/texasmesh/openhop-meshbridge-plugin/releases)
 and summarised on the About tab.
 
 Mesh Bridge reads [MeshCore](https://github.com/meshcore-dev/MeshCore)
@@ -83,9 +83,9 @@ project, under its license.
   openhop-core) and whose adverts it reads.
 - [openHop Repeater](https://github.com/openhop-dev), whose API Mesh Bridge
   reads. Mesh Bridge is one of its plugins.
-- [OpenBot](https://github.com/zfouts/openhop-openbot-plugin), whose channel
+- [OpenBot](https://github.com/texasmesh/openhop-openbot-plugin), whose channel
   decryption and webhook sender meshkit ported, so Mesh Bridge runs on them.
-- [openhop-plugin-starter](https://github.com/zfouts/openhop-plugin-starter),
+- [openhop-plugin-starter](https://github.com/texasmesh/openhop-plugin-starter),
   the template Mesh Bridge was made from.
 
 ## Disclaimer

@@ -1,7 +1,7 @@
 # Mesh Bridge: design (draft for threat model)
 
 Mesh Bridge sends what an openHop repeater hears to services outside the mesh. It never
-transmits. Plugin id `meshbridge`, repo `zfouts/openhop-meshbridge-plugin`, made from
+transmits. Plugin id `meshbridge`, repo `texasmesh/openhop-meshbridge-plugin`, made from
 `openhop-plugin-starter`. It shares code with Mesh Lens and Channel Archive through
 **meshkit**, a library vendored (copied, pinned) into each plugin's wheel.
 
