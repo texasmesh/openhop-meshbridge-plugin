@@ -41,6 +41,10 @@ The design and threat-model notes are in [docs/DESIGN.md](docs/DESIGN.md): Revis
 
 Mesh Bridge is built from [openhop-plugin-starter](https://github.com/texasmesh/openhop-plugin-starter).
 
+## Support
+
+If Mesh Bridge is useful to you, you can [buy me a coffee](https://buymeacoffee.com/zfouts).
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
